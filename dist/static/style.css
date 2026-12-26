@@ -686,3 +686,29 @@ section,
 .orderTable td:before{content:attr(data-label);font-weight:500;text-align:left;margin-right:auto}
 .orderTable td[colspan]{display:block;text-align:left}.orderTable td:last-child{border:0}
 }
+.homeHeader{height:124px}
+.homeHeader .brand img{width:110px;height:110px}
+.homeHeader .brand{flex-shrink:0}
+.homeHeader ~ main [id]{scroll-margin-top:128px}
+.admin aside{padding:10px;background:#fff5e677;border-radius:16px;align-self:start}
+.admin aside a.active{background:var(--brown);color:white}
+.adminHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.adminHeading h2{margin:0}
+.adminHeading .row button{padding:9px 15px;border-radius:20px;background:var(--cream)}
+.admin #find{margin:4px 0 12px}
+.admin .profile{padding:0}
+.profile summary{display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr auto;align-items:center;gap:12px;padding:20px;background:white}
+.profile summary:after{content:"+";color:var(--rose);font-size:24px}
+.profile[open] summary:after{content:"−"}
+.profile summary:hover,.profile[open] summary{background:var(--cream)}
+.profile h3,.profile p{padding:0 20px;margin:18px 0 10px;font-size:19px}
+.purchase{display:grid;grid-template-columns:1fr 1.5fr auto;gap:16px;align-items:center;padding:16px 20px;border-top:1px solid #efdfd3;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0 25px}
+.stats>div{background:var(--cream);border-radius:14px;padding:16px}
+.stats b{display:block;font-size:24px}
+.admin #work>p{display:flex;justify-content:space-between;align-items:center}
+.admin meter{accent-color:var(--rose);width:40%}
+@media(min-width:1101px) and (max-width:1250px){.homeHeader{padding:0 2.5%}.homeHeader nav{gap:1vw}.homeHeader .tools{gap:12px}}
+@media(max-width:850px){.stats{grid-template-columns:1fr 1fr}.profile summary{grid-template-columns:1fr 1fr;position:relative;font-size:14px}.profile summary:after{position:absolute;right:14px;top:12px}.purchase{grid-template-columns:1fr auto}.purchase>div:nth-child(2){grid-row:2;grid-column:1/-1}}
+@media(max-width:720px){.homeHeader{height:102px;gap:6px;padding:0 4%}.homeHeader .brand img{width:88px;height:88px}.homeHeader .tools{gap:12px}.admin aside{display:flex;flex-wrap:wrap;gap:3px}.admin aside a,.admin aside button{font-size:13px;margin:0;padding:7px 9px}}
+@media(max-width:370px){.homeHeader .brand img{width:78px;height:78px}.homeHeader .brand{font-size:16px}.homeHeader .tools{gap:8px}.homeHeader .brand small{letter-spacing:3px}}

@@ -168,6 +168,7 @@ const list = (a) =>
     ["/track", track],
   ];
 function header() {
+  $("header").classList.toggle("homeHeader",path==="/");
   $("header").innerHTML =
     btn("menu", icon("menu") + "<span hidden>Menu</span>", "mobile") +
     link(
@@ -885,6 +886,7 @@ async function dashboard() {
       "Settings",
       "Customers",
     ];
+  if (!views.includes(section)) section="Overview";
   if (D.admin === "Staff") {
     views = views.slice(0, 4);
     if (!views.includes(section)) section = "Overview";
@@ -893,37 +895,61 @@ async function dashboard() {
     '<div class="admin"><aside>' +
       views.map((v) => link("/admin?view=" + v, v, section===v?"active":"")).join("") +
       btn("logout", "Reset demo") +
-      "</aside><div><h2>" +
+      '</aside><div><div class="adminHeading"><h2>' +
       esc(section) +
       '</h2><div class="row">' +
       btn("print", "Print") +
-      btn("csv", "Orders CSV") +
-      '</div><input id="find" placeholder="Search name, phone, order number, date or status"><div id="work"></div></div></div>',
+      (section==="Orders"?btn("csv", "Orders CSV"):"") +
+      '</div></div><input id="find" placeholder="Search name, phone, order number, date or status"><div id="work"></div></div></div>',
   );
   let orders = admin.orders,
     work = $("#work"),
     today = new Intl.DateTimeFormat("sv-SE", {
       timeZone: "Asia/Kolkata",
     }).format(new Date());
+  const searchBox=$("#find");
+  if(section==="Orders") searchBox.value=params.get("q")||"";
+  searchBox.hidden=section==="Settings";
+  searchBox.placeholder=({Customers:"Search by customer name, phone or email",Products:"Search cakes",Quotes:"Search quote requests",Overview:"Filter by date, status or customer"})[section]||searchBox.placeholder;
+  searchBox.setAttribute("aria-label",searchBox.placeholder);
   function draw() {
     let term = $("#find").value.toLowerCase(),
       matches = (o) => JSON.stringify(o).toLowerCase().includes(term),
       a = orders.filter(matches);
+    if (section === "Customers") {
+      const groups = new Map();
+      for (const o of orders) {
+        const key = String(o.phone || "").trim().replace(/[ ()-]/g,"").replace(/^\+91(?=\d{10}$)/,"") || o.id;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(o);
+      }
+      const profiles = Array.from(groups.values())
+        .map(history => history.sort((x,y)=>y.created.localeCompare(x.created)))
+        .filter(history => history.some(o=>[o.name,o.phone,o.email].some(v=>v && String(v).toLowerCase().includes(term.trim()))))
+        .sort((a,b)=>b[0].created.localeCompare(a[0].created));
+      const dateText = o => new Date(o.created.slice(0,10)+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+      work.innerHTML = '<div class="orderCount">'+profiles.length+' customers · '+profiles.filter(h=>h.filter(o=>o.status!==D.states[8]).length>1).length+' repeat customers</div>'+
+        profiles.map(history=>{
+          const latest=history[0], email=history.find(o=>o.email)?.email;
+          const paid=history.reduce((total,o)=>total+(o.payment==="Paid"?o.total:0),0);
+          return '<details class="profile"><summary><span><strong>'+esc(latest.name)+'</strong><small>'+esc(latest.phone)+'</small></span>'+
+            '<span><small>Orders</small>'+history.length+'</span><span><small>Total paid</small>'+price(paid)+'</span><span><small>Last order</small>'+dateText(latest)+'</span></summary>'+
+            (email?'<p>'+esc(email)+'</p>':'')+'<h3>Purchase history</h3>'+
+            history.map(o=>'<div class="purchase"><div>'+link('/admin?view=Orders&q='+encodeURIComponent(o.id),esc(o.id),'orderRef')+
+            '<small>'+dateText(o)+' · '+esc(o.status)+'</small></div><div>'+esc(o.lines.map(l=>l.qty+' × '+l.name).join(', '))+'</div><div>'+price(o.total)+'<small>'+esc(o.payment)+'</small></div></div>').join('')+'</details>';
+        }).join('') + (!profiles.length?'<p>No customers found.</p>':'');
+      return;
+    }
     if (section === "Overview") {
       let paid = a.filter((x) => x.payment === "Paid"),
         sum = (x) => price(x.reduce((s, o) => s + o.total, 0));
       work.innerHTML =
-        '<div class="panel">Today · ' +
-        a.filter((x) => x.created.startsWith(today)).length +
-        " orders · " +
-        sum(paid.filter((x) => x.created.startsWith(today))) +
-        " paid<br>Pending payments · " +
-        a.filter((x) => x.payment === "Pending").length +
-        "<br>Upcoming · " +
-        a.filter(
-          (x) => x.date >= today && !D.states.slice(-2).includes(x.status),
-        ).length +
-        "</div>" +
+        '<div class="stats">'+[
+          ["Today's orders",a.filter(o=>o.created.startsWith(today)).length],
+          ["Paid on today's orders",sum(paid.filter(o=>o.created.startsWith(today)))],
+          ["Pending payments",a.filter(o=>o.payment==="Pending"&&o.status!==D.states[8]).length],
+          ["Upcoming",a.filter(o=>o.date>=today&&!D.states.slice(-2).includes(o.status)).length]
+        ].map(([label,val])=>'<div><small>'+label+'</small><b>'+val+'</b></div>').join('')+'</div><h3>Order status</h3>'+
         D.states
           .map(
             (s) =>
@@ -981,7 +1007,7 @@ async function dashboard() {
           })
           .join("") +
         "<h3>Completed cake counts</h3>" +
-        esc(JSON.stringify(D.popular));
+        (Object.entries(D.popular).sort((x,y)=>y[1]-x[1]).map(([id,count])=>'<p>'+esc(P.find(p=>p.id===id)?.name||id)+'<b>'+count+'</b></p>').join('')||'<p>No completed orders yet.</p>');
       return;
     }
     if (section === "Calendar") {
