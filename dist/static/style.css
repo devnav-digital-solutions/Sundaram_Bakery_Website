@@ -659,7 +659,7 @@ section,
 }
 .demoBar{padding:7px 3%;background:#4b261b;color:#fff5e6;text-align:center;font-size:12px}.demoBar a{color:white;text-decoration:underline;margin-left:16px;font-weight:600}.admin aside a{border-radius:8px}.admin aside a:hover{background:#f8ecdf}.admin aside button{margin:20px 10px;color:var(--rose)}.admin meter{accent-color:#a53349;width:40%}.admin #find{margin:15px 0}.admin h3{margin-top:20px}.admin .row button{padding:8px 18px;border-radius:20px;background:#fff0df}.admin summary{font-size:16px}.admin pre{font-size:14px;background:#fff7ec;padding:15px;border-radius:12px}.admin #work>p{display:flex;justify-content:space-between;align-items:center}.admin .panel{font-size:17px;line-height:2}
 @media(max-width:500px){.demoBar{font-size:10px}.demoBar a{margin-left:6px}}
-.brand img{width:74px;height:74px;object-fit:contain;mix-blend-mode:multiply}
+.brand img{width:74px;height:74px;object-fit:contain;mix-blend-mode:normal}
 @media(max-width:720px){.brand img{width:56px;height:56px}}
 @media(max-width:370px){.brand{font-size:18px;gap:4px}.brand img{width:48px;height:48px}header{gap:6px}.tools{gap:10px}}
 .admin>div{min-width:0}

@@ -172,7 +172,7 @@ function header() {
     btn("menu", icon("menu") + "<span hidden>Menu</span>", "mobile") +
     link(
       "/",
-      (C.logo ? img(C.logo) : "") +
+      img(C.logo || "/static/sundaram_logo.jpg", "Sundaram Bakery logo") +
         "<span>Sundaram<small>BAKERY</small></span>",
       "brand",
     ) +
