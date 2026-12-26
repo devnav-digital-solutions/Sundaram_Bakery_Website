@@ -912,10 +912,59 @@ async function dashboard() {
   searchBox.hidden=section==="Settings";
   searchBox.placeholder=({Customers:"Search by customer name, phone or email",Products:"Search cakes",Quotes:"Search quote requests",Overview:"Filter by date, status or customer"})[section]||searchBox.placeholder;
   searchBox.setAttribute("aria-label",searchBox.placeholder);
+  if(section==="Orders"){
+    const choices=values=>values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
+    searchBox.insertAdjacentHTML("beforebegin",`
+      <div class="orderViews" role="group" aria-label="Order views">
+        <button data-scope="all">All orders <b></b></button>
+        <button data-scope="pending">Today’s pending deliveries <b></b></button>
+        <button data-scope="completed">Today’s completed orders <b></b></button>
+      </div>
+      <div class="orderFilters">
+        <label>Delivery / pickup date<input type="date" id="dueDate"></label>
+        <label>Order status<select id="orderState"><option value="">All statuses</option>${choices(D.states)}</select></label>
+        <label>Payment status<select id="payState"><option value="">All payments</option>${choices([...new Set(["Pending","Paid","Refunded",...orders.map(o=>o.payment)])])}</select></label>
+        <button id="clearOrders">Clear filters</button>
+      </div>`);
+    const date=$("#dueDate"),status=$("#orderState"),payment=$("#payState");
+    const views={
+      all:()=>true,
+      pending:o=>o.date===today && o.mode==="Delivery" && !D.states.slice(-2).includes(o.status),
+      completed:o=>o.date===today && o.status===D.states[7]
+    };
+    let scope=Object.hasOwn(views,params.get("scope"))?params.get("scope"):"all";
+    date.value=scope==="all"?params.get("date")||"":today;
+    status.value=params.get("status")||"";
+    payment.value=params.get("payment")||"";
+    function choose(next){
+      scope=next;
+      date.value=next==="all"?"":today;
+      status.value=payment.value=searchBox.value="";
+      draw();
+    }
+    const buttons=document.querySelectorAll(".orderViews button");
+    buttons.forEach(b=>b.onclick=()=>choose(b.dataset.scope));
+    $("#clearOrders").onclick=()=>choose("all");
+    date.onchange=()=>{if(date.value!==today)scope="all";draw()};
+    status.onchange=payment.onchange=()=>draw();
+    admin.filterOrders=rows=>{
+      for(const b of buttons){
+        b.setAttribute("aria-pressed",String(scope===b.dataset.scope));
+        b.querySelector("b").textContent=orders.filter(views[b.dataset.scope]).length;
+      }
+      const url=new URL(location.href);
+      for(const [key,value] of Object.entries({q:searchBox.value,date:date.value,status:status.value,payment:payment.value,scope:scope==="all"?"":scope})){
+        if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);
+      }
+      if(url.href!==location.href)history.replaceState(null,"",url);
+      return rows.filter(o=>views[scope](o)&&(!date.value||o.date===date.value)&&(!status.value||o.status===status.value)&&(!payment.value||o.payment===payment.value));
+    };
+  }
   function draw() {
     let term = $("#find").value.toLowerCase(),
       matches = (o) => JSON.stringify(o).toLowerCase().includes(term),
       a = orders.filter(matches);
+    if(section==="Orders") a=admin.visibleOrders=admin.filterOrders(a);
     if (section === "Customers") {
       const groups = new Map();
       for (const o of orders) {
@@ -1172,7 +1221,7 @@ async function dashboard() {
     if (kind === "order") {
       const editors = [...work.querySelectorAll("details")];
       const columns = ["Order number","Customer name","Phone number","Delivery / pickup date","Total","Order status","Action"];
-      work.innerHTML = '<div class="orderCount">'+items.length+' orders</div><div class="orderScroll"><table class="orderTable"><thead><tr>'+columns.map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody></tbody></table></div>';
+      work.innerHTML = '<div class="orderCount">'+items.length+(items.length===1?' order':' orders')+' · Scheduled dates in IST</div><div class="orderScroll"><table class="orderTable"><thead><tr>'+columns.map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody></tbody></table></div>';
       const body=work.querySelector("tbody");
       items.forEach((o,n)=>{
         const row=body.insertRow();
@@ -1216,11 +1265,12 @@ async function dashboard() {
             editor.querySelector("summary").textContent=[o.date,o.slot,o.id,o.name,status].join(" · ");
             const pre=editor.querySelector('pre');
             if(pre)pre.textContent=JSON.stringify({...o,digest:undefined,token:undefined},null,2);
+            draw();
             notice(o.id+" · "+label(status));
           }finally{select.disabled=false;refreshAction()}
         };
       });
-      if(!items.length)work.innerHTML='<p class="panel">No matching orders. Try another name, number or date.</p>';
+      if(!items.length)work.innerHTML='<p class="panel">No matching orders. Try clearing the filters.</p>';
     }
     if(section==="Settings"){
       work.insertAdjacentHTML("afterbegin",'<div class="panel"><h3>Homepage logo</h3>Choose a PNG or JPEG to display unchanged in this browser. <input id="originalLogo" type="file" accept="image/png,image/jpeg"></div>');
@@ -1331,7 +1381,7 @@ document.onclick = async (e) => {
       let keys = "id date slot mode method status payment total".split(" "),
         csv = [
           keys.join(","),
-          ...admin.orders.map((o) =>
+          ...(admin.visibleOrders || admin.orders).map((o) =>
             keys
               .map(
                 (k) =>

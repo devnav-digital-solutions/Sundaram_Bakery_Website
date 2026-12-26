@@ -712,3 +712,14 @@ section,
 @media(max-width:850px){.stats{grid-template-columns:1fr 1fr}.profile summary{grid-template-columns:1fr 1fr;position:relative;font-size:14px}.profile summary:after{position:absolute;right:14px;top:12px}.purchase{grid-template-columns:1fr auto}.purchase>div:nth-child(2){grid-row:2;grid-column:1/-1}}
 @media(max-width:720px){.homeHeader{height:102px;gap:6px;padding:0 4%}.homeHeader .brand img{width:88px;height:88px}.homeHeader .tools{gap:12px}.admin aside{display:flex;flex-wrap:wrap;gap:3px}.admin aside a,.admin aside button{font-size:13px;margin:0;padding:7px 9px}}
 @media(max-width:370px){.homeHeader .brand img{width:78px;height:78px}.homeHeader .brand{font-size:16px}.homeHeader .tools{gap:8px}.homeHeader .brand small{letter-spacing:3px}}
+.orderViews,.orderFilters{display:grid;gap:12px;margin:10px 0 16px}
+.orderViews{grid-template-columns:1fr 1.45fr 1.45fr}
+.orderViews button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid #ecdaca;background:white;font-size:14px;font-weight:500}
+.orderViews b{background:var(--cream);color:var(--brown);border-radius:16px;padding:3px 10px}
+.orderViews button[aria-pressed=true]{background:var(--brown);color:white;border-color:var(--brown)}
+.orderViews button:hover{border-color:var(--rose)}
+.orderFilters{grid-template-columns:1fr 1.15fr 1fr auto;align-items:end}
+.orderFilters label{min-width:0;margin:0;font-weight:500}
+.orderFilters select,.orderFilters input{display:block;min-width:0;width:100%;height:46px;margin-top:5px;font-weight:400}
+#clearOrders{color:var(--rose);height:46px;text-decoration:underline;font-size:14px}
+@media(max-width:1000px){.orderViews{grid-template-columns:1fr;gap:6px}.orderViews button{padding:8px 12px}.orderFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.orderFilters label,.orderFilters select,.orderFilters input{font-size:13px}.orderFilters input,.orderFilters select{padding:6px}}
