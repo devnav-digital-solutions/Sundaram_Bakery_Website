@@ -880,15 +880,12 @@ async function dashboard() {
     views = [
       "Overview",
       "Orders",
-      "Calendar",
-      "Quotes",
       "Products",
       "Settings",
-      "Customers",
     ];
   if (!views.includes(section)) section="Overview";
   if (D.admin === "Staff") {
-    views = views.slice(0, 4);
+    views = views.slice(0, 2);
     if (!views.includes(section)) section = "Overview";
   }
   main.innerHTML = wrap(
@@ -910,7 +907,7 @@ async function dashboard() {
   const searchBox=$("#find");
   if(section==="Orders") searchBox.value=params.get("q")||"";
   searchBox.hidden=section==="Settings";
-  searchBox.placeholder=({Customers:"Search by customer name, phone or email",Products:"Search cakes",Quotes:"Search quote requests",Overview:"Filter by date, status or customer"})[section]||searchBox.placeholder;
+  searchBox.placeholder=({Products:"Search cakes",Overview:"Filter by date, status or customer"})[section]||searchBox.placeholder;
   searchBox.setAttribute("aria-label",searchBox.placeholder);
   if(section==="Orders"){
     const choices=values=>values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
@@ -965,30 +962,6 @@ async function dashboard() {
       matches = (o) => JSON.stringify(o).toLowerCase().includes(term),
       a = orders.filter(matches);
     if(section==="Orders") a=admin.visibleOrders=admin.filterOrders(a);
-    if (section === "Customers") {
-      const groups = new Map();
-      for (const o of orders) {
-        const key = String(o.phone || "").trim().replace(/[ ()-]/g,"").replace(/^\+91(?=\d{10}$)/,"") || o.id;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(o);
-      }
-      const profiles = Array.from(groups.values())
-        .map(history => history.sort((x,y)=>y.created.localeCompare(x.created)))
-        .filter(history => history.some(o=>[o.name,o.phone,o.email].some(v=>v && String(v).toLowerCase().includes(term.trim()))))
-        .sort((a,b)=>b[0].created.localeCompare(a[0].created));
-      const dateText = o => new Date(o.created.slice(0,10)+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
-      work.innerHTML = '<div class="orderCount">'+profiles.length+' customers · '+profiles.filter(h=>h.filter(o=>o.status!==D.states[8]).length>1).length+' repeat customers</div>'+
-        profiles.map(history=>{
-          const latest=history[0], email=history.find(o=>o.email)?.email;
-          const paid=history.reduce((total,o)=>total+(o.payment==="Paid"?o.total:0),0);
-          return '<details class="profile"><summary><span><strong>'+esc(latest.name)+'</strong><small>'+esc(latest.phone)+'</small></span>'+
-            '<span><small>Orders</small>'+history.length+'</span><span><small>Total paid</small>'+price(paid)+'</span><span><small>Last order</small>'+dateText(latest)+'</span></summary>'+
-            (email?'<p>'+esc(email)+'</p>':'')+'<h3>Purchase history</h3>'+
-            history.map(o=>'<div class="purchase"><div>'+link('/admin?view=Orders&q='+encodeURIComponent(o.id),esc(o.id),'orderRef')+
-            '<small>'+dateText(o)+' · '+esc(o.status)+'</small></div><div>'+esc(o.lines.map(l=>l.qty+' × '+l.name).join(', '))+'</div><div>'+price(o.total)+'<small>'+esc(o.payment)+'</small></div></div>').join('')+'</details>';
-        }).join('') + (!profiles.length?'<p>No customers found.</p>':'');
-      return;
-    }
     if (section === "Overview") {
       let paid = a.filter((x) => x.payment === "Paid"),
         sum = (x) => price(x.reduce((s, o) => s + o.total, 0));
@@ -1057,29 +1030,10 @@ async function dashboard() {
           .join("") +
         "<h3>Completed cake counts</h3>" +
         (Object.entries(D.popular).sort((x,y)=>y[1]-x[1]).map(([id,count])=>'<p>'+esc(P.find(p=>p.id===id)?.name||id)+'<b>'+count+'</b></p>').join('')||'<p>No completed orders yet.</p>');
-      return;
     }
-    if (section === "Calendar") {
-      work.innerHTML = a
-        .sort((x, y) => (x.date + x.slot).localeCompare(y.date + y.slot))
-        .filter((o) => o.status !== D.states[8])
-        .map(
-          (o) =>
-            '<div class="panel"><b>' +
-            esc(o.date + " · " + o.slot + " · " + o.id) +
-            "</b><br>" +
-            o.lines
-              .map((l) =>
-                esc([l.qty, l.name, l.variant, l.shape, l.message].join(" ")),
-              )
-              .join("<br>") +
-            "</div>",
-        )
-        .join("");
-      return;
-    }
+    const overview=section==="Overview"?work.innerHTML:"";
     let kind =
-        { Products: "product", Settings: "config", Quotes: "quote" }[section] ||
+        { Products: "product", Settings: "config", Overview: "quote" }[section] ||
         "order",
       items =
         kind === "config"
@@ -1109,7 +1063,7 @@ async function dashboard() {
                   status: o.status,
                   notes: o.notes || "",
                   published: !!o.published,
-                  payment: o.payment,
+                  ...(D.admin==="Owner" && o.method==="Cash" && o.status!==D.states[8] ? {payment:o.payment}:{}),
                 }
               : kind === "quote"
                 ? {
@@ -1218,9 +1172,13 @@ async function dashboard() {
           );
         })
         .join("");
+    if(kind==="quote"){
+      work.innerHTML=overview+(items.length?'<details><summary>Custom cake requests ('+items.length+')</summary>'+work.innerHTML+'</details>':'');
+      return;
+    }
     if (kind === "order") {
       const editors = [...work.querySelectorAll("details")];
-      const columns = ["Order number","Customer name","Phone number","Delivery / pickup date","Total","Order status","Action"];
+      const columns = ["Order number","Customer name","Phone number","Delivery / pickup date","Payment","Order status","Action"];
       work.innerHTML = '<div class="orderCount">'+items.length+(items.length===1?' order':' orders')+' · Scheduled dates in IST</div><div class="orderScroll"><table class="orderTable"><thead><tr>'+columns.map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody></tbody></table></div>';
       const body=work.querySelector("tbody");
       items.forEach((o,n)=>{
@@ -1237,7 +1195,23 @@ async function dashboard() {
         cell(1,esc(o.name));
         cell(2,esc(o.phone));
         cell(3,esc(new Date(o.date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}))+'<small>'+esc(o.slot)+' · '+esc(o.mode)+'</small>');
-        cell(4,'<b>'+price(o.total)+'</b><small>'+esc(o.payment)+'</small>');
+        const paymentCell=cell(4,'<b>'+price(o.total)+'</b><small>'+esc(o.payment)+'</small>');
+        if(D.admin==="Owner" && o.method==="Cash" && ["Delivery","Pickup"].includes(o.mode) && o.payment==="Pending" && o.status!==D.states[8]){
+          const paid=document.createElement("button");
+          paid.className="markPaid";
+          paid.textContent="Mark as Paid";
+          paid.onclick=async()=>{
+            if(!confirm("Confirm receipt of "+price(o.total)+" in cash for "+o.id+"?"))return;
+            paid.disabled=true;
+            try{
+              await api("mark-paid",{kind:"order",id:o.id,value:{}});
+              o.payment="Paid";
+              draw();
+              notice(o.id+" · Cash payment recorded");
+            }finally{paid.disabled=false}
+          };
+          paymentCell.append(paid);
+        }
         const select=cell(5,'<select aria-label="Status for '+esc(o.id)+'">'+D.states.map(s=>'<option value="'+esc(s)+'">'+esc(label(s))+'</option>').join('')+'</select>').firstChild;
         select.value=o.status;
         const action=cell(6,'<button class="orderUpdate"></button>').firstChild;

@@ -723,3 +723,9 @@ section,
 .orderFilters select,.orderFilters input{display:block;min-width:0;width:100%;height:46px;margin-top:5px;font-weight:400}
 #clearOrders{color:var(--rose);height:46px;text-decoration:underline;font-size:14px}
 @media(max-width:1000px){.orderViews{grid-template-columns:1fr;gap:6px}.orderViews button{padding:8px 12px}.orderFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.orderFilters label,.orderFilters select,.orderFilters input{font-size:13px}.orderFilters input,.orderFilters select{padding:6px}}
+
+.markPaid{display:block;border:1px solid #226244;color:#165637;background:#eff9ef;border-radius:18px;font-size:12px;font-weight:600;white-space:nowrap;padding:6px 10px;margin-top:5px}
+.markPaid:hover{color:white;background:#226244}
+.markPaid:disabled{opacity:.6}
+@media(max-width:990px){.markPaid{margin:0}}
+@media print{.markPaid{display:none}}

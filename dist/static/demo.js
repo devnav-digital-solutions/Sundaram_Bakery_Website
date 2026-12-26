@@ -64,6 +64,12 @@ async function api(action='',data={}){
  quotes.unshift({details,image:await photo(image),id:ref,token,status:'Requested',price:0})
  commit();return {ref,token}
  }
+ if(action==='mark-paid'){
+  const order=orders.find(x=>x.id===d.id)
+  requireDemo(order?.method==='Cash'&&['Delivery','Pickup'].includes(order.mode)&&order.payment==='Pending'&&order.status!==states[8],'Refresh to check the current payment status')
+  order.payment='Paid'
+  commit();return {}
+ }
  if(action==='save'){
  const v=d.value
  if(d.kind==='config')db.config=v
