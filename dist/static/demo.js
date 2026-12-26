@@ -2,7 +2,7 @@ const day=n=>new Date(Date.now()+19800000+86400000*n).toISOString().slice(0,10)
 function fresh(){
  const orders=[1,4,5,6,8,9,10,20,1,3,6,17].map((id,i)=>{
  const p=sample.products[id-1],variant=Object.keys(p.prices)[0],total=p.prices[variant],past=i>4
- return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day(past?4-i:i+1),created:day(past?4-i:0),slot:sample.config.slots[i%3],mode:'Pickup',payment:past||i===2?'Paid':'Pending',method:'Cash',status:sample.states[past?7:i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
+ return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day(past?4-i:i+1),created:day(past?4-i:0),slot:sample.config.slots[i%3],mode:i%2?'Pickup':'Delivery',payment:past||i===2?'Paid':'Pending',method:'Cash',status:sample.states[past?7:i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
  })
  return {...sample,orders,quotes:[{id:'SB-DESIGN-01',details:{theme:'Pastel garden with sugar flowers',needed:day(6)+'T14:00',weight:'2 kg',name:'Sample guest',phone:'Demo only'},status:'Requested',price:0}]}
 }

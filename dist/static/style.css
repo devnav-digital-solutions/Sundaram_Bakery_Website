@@ -662,3 +662,27 @@ section,
 .brand img{width:74px;height:74px;object-fit:contain;mix-blend-mode:multiply}
 @media(max-width:720px){.brand img{width:56px;height:56px}}
 @media(max-width:370px){.brand{font-size:18px;gap:4px}.brand img{width:48px;height:48px}header{gap:6px}.tools{gap:10px}}
+.admin>div{min-width:0}
+.orderCount{font-weight:500;margin:12px 0}
+.orderScroll{overflow:auto;border-radius:16px;border:1px solid #ebdbcd}
+.orderTable{border-collapse:collapse;text-align:left;width:100%;background:white;font-size:13px}
+.orderTable th{background:var(--cream);font-weight:600}
+.orderTable td,.orderTable th{padding:14px 10px;border-bottom:1px solid #efdfd3}
+.orderTable tr:last-child td{border:0}
+.orderTable small{white-space:nowrap}
+.orderTable select{width:165px;padding:9px;font-size:13px}
+.orderTable .finished select{color:#1f603e;background:#edf8ef;border-color:#bbd8c3}
+.orderRef{color:var(--rose);font-weight:600;text-decoration:underline;white-space:nowrap}
+.orderUpdate{color:white;background:var(--rose);border-radius:25px;font-weight:500;padding:9px 13px;white-space:nowrap}
+.orderUpdate:hover{color:white;background:var(--brown)}
+.orderUpdate:disabled{background:#f4efe9;color:#674739;cursor:default}
+.finished .orderUpdate:disabled{background:#edf8ef;color:#1f603e}
+.admin aside a.active{background:var(--cream);border-radius:8px;font-weight:600}
+@media(max-width:990px){
+.orderScroll{border:0}.orderTable,.orderTable tbody,.orderTable tr:not([hidden]){display:block}
+.orderTable thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+.orderTable tr:not([hidden]){border:1px solid #ebdbcd;border-radius:15px;padding:10px;margin-bottom:14px}
+.orderTable td{display:flex;justify-content:space-between;text-align:right;gap:6px;align-items:center;padding:8px 2px;flex-wrap:wrap}
+.orderTable td:before{content:attr(data-label);font-weight:500;text-align:left;margin-right:auto}
+.orderTable td[colspan]{display:block;text-align:left}.orderTable td:last-child{border:0}
+}

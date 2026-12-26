@@ -172,7 +172,7 @@ function header() {
     btn("menu", icon("menu") + "<span hidden>Menu</span>", "mobile") +
     link(
       "/",
-      (img(C.logo || "/static/sundaram-logo.webp")) +
+      (C.logo ? img(C.logo) : "") +
         "<span>Sundaram<small>BAKERY</small></span>",
       "brand",
     ) +
@@ -891,14 +891,14 @@ async function dashboard() {
   }
   main.innerHTML = wrap(
     '<div class="admin"><aside>' +
-      views.map((v) => link("/admin?view=" + v, v)).join("") +
+      views.map((v) => link("/admin?view=" + v, v, section===v?"active":"")).join("") +
       btn("logout", "Reset demo") +
       "</aside><div><h2>" +
       esc(section) +
       '</h2><div class="row">' +
       btn("print", "Print") +
       btn("csv", "Orders CSV") +
-      '</div><input id="find" placeholder="Search by name, date, reference or status"><div id="work"></div></div></div>',
+      '</div><input id="find" placeholder="Search name, phone, order number, date or status"><div id="work"></div></div></div>',
   );
   let orders = admin.orders,
     work = $("#work"),
@@ -1003,24 +1003,6 @@ async function dashboard() {
         .join("");
       return;
     }
-    if (section === "Customers") {
-      work.innerHTML = [...new Set(a.map((o) => o.phone))]
-        .map(
-          (p) =>
-            "<p>" +
-            esc(p) +
-            " · " +
-            esc(
-              a
-                .filter((o) => o.phone === p)
-                .map((o) => o.name + " " + o.id)
-                .join(", "),
-            ) +
-            "</p>",
-        )
-        .join("");
-      return;
-    }
     let kind =
         { Products: "product", Settings: "config", Quotes: "quote" }[section] ||
         "order",
@@ -1032,6 +1014,7 @@ async function dashboard() {
             : kind === "quote"
               ? admin.quotes.filter(matches)
               : a.sort((x, y) =>
+                  Number(D.states.slice(7).includes(x.status)) - Number(D.states.slice(7).includes(y.status)) ||
                   (x.date + x.slot).localeCompare(y.date + y.slot),
                 );
     if (kind === "product")
@@ -1160,6 +1143,74 @@ async function dashboard() {
           );
         })
         .join("");
+    if (kind === "order") {
+      const editors = [...work.querySelectorAll("details")];
+      const columns = ["Order number","Customer name","Phone number","Delivery / pickup date","Total","Order status","Action"];
+      work.innerHTML = '<div class="orderCount">'+items.length+' orders</div><div class="orderScroll"><table class="orderTable"><thead><tr>'+columns.map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody></tbody></table></div>';
+      const body=work.querySelector("tbody");
+      items.forEach((o,n)=>{
+        const row=body.insertRow();
+        const completed=o.mode==="Pickup"?"Collected":"Delivered";
+        const label=s=>s===D.states[7]?completed:s;
+        const cell=(i,html)=>{
+          const td=row.insertCell();
+          td.dataset.label=columns[i];
+          td.innerHTML=html;
+          return td;
+        };
+        const toggle=cell(0,'<button class="orderRef" aria-expanded="false">'+esc(o.id)+'</button>').firstChild;
+        cell(1,esc(o.name));
+        cell(2,esc(o.phone));
+        cell(3,esc(new Date(o.date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}))+'<small>'+esc(o.slot)+' · '+esc(o.mode)+'</small>');
+        cell(4,'<b>'+price(o.total)+'</b><small>'+esc(o.payment)+'</small>');
+        const select=cell(5,'<select aria-label="Status for '+esc(o.id)+'">'+D.states.map(s=>'<option value="'+esc(s)+'">'+esc(label(s))+'</option>').join('')+'</select>').firstChild;
+        select.value=o.status;
+        const action=cell(6,'<button class="orderUpdate"></button>').firstChild;
+        const detail=body.insertRow();
+        detail.hidden=true;
+        const full=detail.insertCell();full.colSpan=7;
+        const editor=editors[n];editor.open=true;full.append(editor);
+        toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));editor.open=true};
+        function refreshAction(){
+          const changed=select.value!==o.status;
+          action.disabled=!changed&&D.states.slice(7).includes(o.status);
+          action.textContent=changed?'Save status':action.disabled?label(o.status):'Mark '+completed.toLowerCase();
+          row.classList.toggle('finished',o.status===D.states[7]);
+        }
+        refreshAction();
+        select.onchange=refreshAction;
+        action.onclick=async()=>{
+          const status=select.value!==o.status?select.value:D.states[7];
+          action.disabled=select.disabled=true;
+          try{
+            await api("save",{kind:"order",id:o.id,value:{status}});
+            o.status=status;
+            select.value=status;
+            editor.querySelector('[data-key="status"] select').value=status;
+            editor.querySelector("summary").textContent=[o.date,o.slot,o.id,o.name,status].join(" · ");
+            const pre=editor.querySelector('pre');
+            if(pre)pre.textContent=JSON.stringify({...o,digest:undefined,token:undefined},null,2);
+            notice(o.id+" · "+label(status));
+          }finally{select.disabled=false;refreshAction()}
+        };
+      });
+      if(!items.length)work.innerHTML='<p class="panel">No matching orders. Try another name, number or date.</p>';
+    }
+    if(section==="Settings"){
+      work.insertAdjacentHTML("afterbegin",'<div class="panel"><h3>Homepage logo</h3>Choose a PNG or JPEG to display unchanged in this browser. <input id="originalLogo" type="file" accept="image/png,image/jpeg"></div>');
+      $("#originalLogo").onchange=async e=>{
+        const file=e.target.files[0];
+        if(!file)return;
+        if(!["image/png","image/jpeg"].includes(file.type)||file.size>2000000)return notice("Choose a PNG or JPEG under 2 MB");
+        const reader=new FileReader();
+        reader.onload=async()=>{
+          const image=new Image();image.src=reader.result;await image.decode();
+          await api("save",{kind:"config",id:"main",value:{...admin.config,logo:reader.result}});
+          location.reload();
+        };
+        reader.readAsDataURL(file);
+      };
+    }
     if ($("#upload"))
       $("#upload").onchange = async (e) => {
         let f = new FormData();
