@@ -7,10 +7,10 @@ function fresh(){
  return {...sample,orders,quotes:[{id:'SB-DESIGN-01',details:{theme:'Pastel garden with sugar flowers',needed:day(6),weight:'2 kg',name:'Sample guest',phone:'Demo only'},status:'Requested',price:0}]}
 }
 function requireDemo(ok,msg){if(!ok)throw Error(msg)}
-async function photo(file){
+async function photo(file,maxSize=650){
  if(!file?.size)return ''
  requireDemo(file.size<4000000,'Select an image under 4 MB')
- const pic=await createImageBitmap(file),canvas=document.createElement('canvas'),ratio=Math.min(1,650/Math.max(pic.width,pic.height))
+ const pic=await createImageBitmap(file),canvas=document.createElement('canvas'),ratio=Math.min(1,maxSize/Math.max(pic.width,pic.height))
  canvas.width=pic.width*ratio;canvas.height=pic.height*ratio;canvas.getContext('2d').drawImage(pic,0,0,canvas.width,canvas.height)
  return canvas.toDataURL('image/webp',.76)
 }

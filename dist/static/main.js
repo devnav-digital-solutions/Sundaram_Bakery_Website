@@ -269,14 +269,15 @@ function customerLogin() {
 }
 
 function header() {
+  document.title = storeName()+" · "+(C.location || "Aranthangi");
   customerButton();
   $("header").classList.toggle("homeHeader",path==="/");
   $("header").innerHTML =
     btn("menu", icon("menu") + "<span hidden>Menu</span>", "mobile") +
     link(
       "/",
-      img(C.logo || "/static/sundaram_logo.jpg", "Sundaram Bakery logo") +
-        "<span>Sundaram<small>BAKERY</small></span>",
+      img(C.logo || "/static/sundaram_logo.jpg", storeName()+" logo") +
+        brandText(),
       "brand",
     ) +
     "<nav>" +
@@ -314,8 +315,11 @@ const faq = (obj) =>
     .join("");
 function footer() {
   $("footer").innerHTML =
-    '<div id="contact"><h3>Sundaram Bakery</h3>' +
-    esc(C.contact) +
+    '<div id="contact"><h3>' + esc(storeName()) + '</h3>' +
+    esc(C.contact).replaceAll("\n","<br>") +
+    (C.hours ? "<br>"+esc(C.hours) : "") +
+    (C.phone ? "<br>"+link("tel:"+C.phone.replace(/[^+0-9]/g,""),esc(C.phone)) : "") +
+    (C.email ? "<br>"+link("mailto:"+C.email,esc(C.email)) : "") +
     '<div class="row">' +
     Object.entries(C.links)
       .filter(([k, u]) => /^https:\/\//.test(u))
@@ -337,7 +341,7 @@ function footer() {
         C.whatsapp +
         "?text=" +
         encodeURIComponent(
-          "Hello Sundaram Bakery, I have a " +
+          "Hello "+storeName()+", I have a " +
             ({ "/custom": "custom cake", "/track": "cake order" }[path] ||
               "cake or bulk order") +
             " enquiry",
@@ -400,30 +404,30 @@ function cards(a) {
 }
 function hero() {
   let titles = [
-    "Life Is <em>Sweeter</em><br>with Sundaram Bakery",
+    "Life Is <em>Sweeter</em><br>with "+esc(storeName()),
     "Birthday <em>Wishes</em><br>in Every Slice",
     "Design Your<br><em>Dream Cake</em>",
   ];
   $(".hero").innerHTML =
     img(
-      [C.hero, P[16]?.images[0], P[17]?.images[0]][slide],
-      "Sundaram Bakery celebration cake",
+      bannerImage(slide),
+      storeName()+" celebration cake",
     ) +
     '<div><div class="eyebrow">' +
     icon("pin") +
-    t("Aranthangi, Tamil Nadu", "அறந்தாங்கி, தமிழ்நாடு") +
+    esc(C.location && C.location !== "Aranthangi, Tamil Nadu" ? C.location : t("Aranthangi, Tamil Nadu", "அறந்தாங்கி, தமிழ்நாடு")) +
     "</div><h1>" +
     t(
       titles[slide],
       [
-        "சுந்தரம் பேக்கரியுடன்<br>இனிமையான வாழ்க்கை",
+        (C.bakeryName && C.bakeryName!=="Sundaram Bakery" ? esc(storeName())+" உடன்" : "சுந்தரம் பேக்கரியுடன்")+"<br>இனிமையான வாழ்க்கை",
         "பிறந்தநாள் கேக்குகள்",
         "உங்கள் கனவு கேக்",
       ][slide],
     ) +
     "</h1><p>" +
     t(
-      "Discover delicious cakes for birthdays, anniversaries and every special moment. Order your favourite cake in Aranthangi.",
+      "Discover delicious cakes for birthdays, anniversaries and every special moment. Order your favourite cake in "+esc((C.location || "Aranthangi").split(",")[0])+".",
       "உங்கள் பிறந்தநாள், திருமண நாள் மற்றும் சிறப்பான தருணங்களுக்கு சுவையான கேக்குகள்!",
     ) +
     '</p><div class="row">' +
@@ -482,8 +486,8 @@ function landing() {
         ) +
         "</h2><p>" +
         t(
-          "At Sundaram Bakery in Aranthangi, choose a cake for a family birthday, a wedding or a small moment worth celebrating. Add a personal message and schedule pickup online.",
-          "அறந்தாங்கி சுந்தரம் பேக்கரியில் உங்கள் கொண்டாட்டத்திற்கான கேக்கைத் தேர்வு செய்யுங்கள்.",
+          "At "+esc(storeName())+" in "+esc((C.location || "Aranthangi").split(",")[0])+", choose a cake for a family birthday, a wedding or a small moment worth celebrating. Add a personal message and schedule pickup online.",
+          "எங்கள் பேக்கரியில் உங்கள் கொண்டாட்டத்திற்கான கேக்கைத் தேர்வு செய்யுங்கள்.",
         ) +
         "</p>" +
         link("/custom", t("Customize Your Cake", "விருப்ப கேக்"), "btn") +
@@ -876,13 +880,126 @@ async function payment() {
     });
   new Razorpay({
     ...opts,
-    name: "Sundaram Bakery",
+    name: storeName(),
     handler: async (r) => {
       await api("verify", { ...auth, ...r });
       show(auth);
     },
   }).open();
 }
+const storeName = () => C.bakeryName || "Sundaram Bakery";
+const bannerDefaults = () => [sample.config.hero, P[16]?.images[0] || "/static/17.webp", P[17]?.images[0] || "/static/18.webp"];
+const bannerImage = i => (i === 0 ? C.hero : C["banner"+i]) || bannerDefaults()[i];
+function brandText(){
+  const parts = storeName().split(/\s+/);
+  const last = parts.length > 1 ? parts.pop() : "";
+  return "<span>"+esc(parts.join(" "))+(last ? "<small>"+esc(last.toUpperCase())+"</small>" : "")+"</span>";
+}
+function storeSettings(work){
+  $(".adminHeading .row").innerHTML=link("/", "View storefront ↗", "storeLink");
+  const c=admin.config;
+  const draft={...c};
+  const inputs=(key,label,attrs="",value=c[key])=>
+    `<label>${label}<input name="${key}" value="${esc(value)}" ${attrs}></label>`;
+  const fields=["logo","hero","banner1","banner2"];
+  const defaults=[sample.config.logo || "/static/sundaram_logo.jpg", ...bannerDefaults()];
+  const imageControl=(i,title)=>`<div class="assetBox" data-key="${fields[i]}">
+    <img alt="${title} preview" src="${esc(draft[fields[i]] || defaults[i])}">
+    <div><b>${title}</b><div class="assetActions">
+    <label class="storeUpload">Upload ${i?"image":"logo"}<input type="file" aria-label="Upload ${title}" accept="image/jpeg,image/png,image/webp"></label>
+    <button type="button">Reset</button></div></div></div>`;
+  const collections={links:"Social links",faq:"FAQs",policies:"Store policies",tamilFAQ:"Tamil FAQs",tamilPolicies:"Tamil policies"};
+  work.innerHTML=`<form class="storeForm">
+    <section><h3>Bakery details</h3><p>Help customers find your store and get in touch.</p>
+    <div class="cakePair">${inputs("bakeryName","Bakery name",'required maxlength="45"',storeName())}
+    ${inputs("location","Town and state",'required maxlength="70"',c.location || "Aranthangi, Tamil Nadu")}</div>
+    <label>Pickup address<textarea name="contact" rows="2" required>${esc(c.contact)}</textarea></label>
+    <div class="cakePair">${inputs("phone","Phone number",'type="tel" placeholder="+91 98765 43210"')}
+    ${inputs("whatsapp","WhatsApp with country code",'type="tel" placeholder="91 98765 43210"')}
+    ${inputs("email","Email address",'type="email" placeholder="hello@example.com"')}
+    ${inputs("hours","Opening hours",'placeholder="Mon – Sat, 9 am – 8 pm"')}</div></section>
+    <section><h3>Bakery logo</h3><p>Use a square image for the header. PNG supports a transparent background.</p>
+    ${imageControl(0,"Store logo")}</section>
+    <section><h3>Homepage banners</h3><p>Choose a photo for each slide. Wide images with the cake on the right work best.</p>
+    <div class="bannerGrid">${["1 · Welcome","2 · Birthday cakes","3 · Custom cakes"].map((title,i)=>imageControl(i+1,title)).join("")}</div>
+    <small>Logo and banners accept JPG, PNG or WebP under 4 MB each. Reset restores the default image.</small></section>
+    <section><h3>Storefront messages</h3><p>Shown above the featured cakes.</p>
+    <div class="cakePair">${inputs("offer","Special offer")}${inputs("tamilOffer","Offer in Tamil")}</div></section>
+    <details><summary>Pickup and tax</summary><div class="cakePair">
+    ${inputs("cutoff","Same-day cutoff (IST)",'type="time" required')}
+    ${inputs("tax","Tax (%)",'type="number" min="0" max="100" step="0.01" required')}
+    ${inputs("capacity","Capacity per preparation window",'type="number" min="1" required')}
+    ${inputs("slots","Preparation windows (HH:MM)",'required',c.slots.join(", "))}</div>
+    ${inputs("holidays","Closed dates (YYYY-MM-DD)",'placeholder="Separate dates with commas"',c.holidays.join(", "))}
+    <small>Separate times and dates with commas. Windows determine daily capacity. Customers choose a date only.</small></details>
+    ${Object.entries(collections).map(([key,title])=>`<details data-list="${key}"><summary>${title}</summary><button type="button" class="addEntry">+ Add entry</button></details>`).join("")}
+    <div class="storeSave"><span role="status">Demo changes apply only in this browser.</span>
+    <button type="button" class="discard">Discard</button><button class="btn" type="submit">Save changes</button></div>
+    </form>`;
+  const form=work.querySelector("form"), status=form.querySelector("[role=status]"),save=form.querySelector("[type=submit]");
+  let busy=0;
+  form.oninput=()=>{form.classList.add("changed");status.textContent="Unsaved changes"};
+  form.querySelector(".discard").onclick=()=>storeSettings(work);
+  for(const group of form.querySelectorAll("[data-list]")){
+    const key=group.dataset.list,add=group.querySelector("button");
+    function entry(name="",value=""){
+      const row=document.createElement("div");
+      row.className="settingEntry";
+      row.innerHTML=inputs("entry",key==="links"?"Label":"Heading","required",name)+
+        (key==="links"?inputs("url","Link",'type="url" required pattern="https://.+" placeholder="https://"',value):
+          '<label>Text<textarea required>'+esc(value)+'</textarea></label>')+
+        '<button type="button">Remove</button>';
+      row.querySelector("button").onclick=()=>{row.remove();form.oninput()};
+      add.before(row);
+    }
+    Object.entries(c[key]||{}).forEach(pair=>entry(...pair));
+    add.onclick=()=>{entry();form.oninput()};
+  }
+  for(const box of form.querySelectorAll(".assetBox")){
+    const key=box.dataset.key, file=box.querySelector("input"), preview=box.querySelector("img"), reset=box.querySelector("button");
+    reset.onclick=()=>{draft[key]=key==="hero"?sample.config.hero:"";preview.src=defaults[fields.indexOf(key)];form.oninput()};
+    file.onchange=async()=>{
+      const image=file.files[0];
+      if(!image)return;
+      busy++;save.disabled=file.disabled=reset.disabled=true;
+      try{
+        if(!["image/jpeg","image/png","image/webp"].includes(image.type))throw Error("Choose a JPG, PNG or WebP image.");
+        draft[key]=await photo(image,key==="logo"?650:1600);
+        preview.src=draft[key];
+        status.textContent="Preview updated. Save to apply.";
+      }catch(err){status.textContent=err.name==="EncodingError"?"Cannot read this image. Try a different file.":err.message}
+      finally{file.value="";file.disabled=reset.disabled=false;save.disabled=!!(--busy)}
+    };
+  }
+  form.addEventListener("invalid",e=>{const panel=e.target.closest("details");if(panel)panel.open=true},true);
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(busy)return;
+    const data=new FormData(form),read=k=>data.get(k).trim(),split=k=>read(k).split(",").map(v=>v.trim()).filter(Boolean);
+    const value={...draft,capacity:Number(read("capacity")),tax:Number(read("tax")),slots:[...new Set(split("slots"))].sort(),holidays:split("holidays")};
+    for(const k of ["bakeryName","location","contact","phone","whatsapp","email","hours","offer","tamilOffer","cutoff"])value[k]=read(k);
+    if(!value.bakeryName||!value.location||!value.contact)return status.textContent="Enter the bakery name, town and address.";
+    value.whatsapp=value.whatsapp.replace(/[+ ()-]/g,"");
+    if(value.whatsapp&&!/^\d{10,15}$/.test(value.whatsapp))return status.textContent="Check the WhatsApp number and country code.";
+    if(!value.slots.length||value.slots.some(v=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)))return status.textContent="Enter preparation times like 10:00, 14:00.";
+    if(value.holidays.some(v=>!/^\d{4}-\d\d-\d\d$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))return status.textContent="Check closed dates. Use YYYY-MM-DD.";
+    for(const group of form.querySelectorAll("[data-list]")){
+      const entries=Array.from(group.querySelectorAll(".settingEntry"),row=>Array.from(row.querySelectorAll("input,textarea"),el=>el.value.trim()));
+      const key=group.dataset.list;
+      value[key]=Object.fromEntries(entries);
+      if(Object.keys(value[key]).length!==entries.length||entries.some(pair=>pair.includes(""))){group.open=true;status.textContent="Use distinct headings and fill both fields in "+collections[key];return}
+    }
+    save.disabled=true;
+    try{
+      await api("save",{kind:"config",value});
+      C=admin.config=value;
+      header();footer();
+      form.classList.remove("changed");status.textContent="Saved in this browser.";notice("Settings saved in this browser");
+    }catch(err){status.textContent=err.name==="QuotaExceededError"?"Storage full. Try smaller images. Changes were not saved.":err.message}
+    finally{save.disabled=false}
+  };
+}
+
 function cakeManager(work, searchBox) {
   const add = document.createElement("button");
   add.className="btn cakeAdd";
@@ -1045,7 +1162,7 @@ async function dashboard() {
     }).format(new Date());
   const searchBox=$("#find");
   if(section==="Orders") searchBox.value=params.get("q")||"";
-  searchBox.hidden=section==="Settings";
+  if(section==="Settings"){searchBox.remove();return storeSettings(work)}
   if(section==="Custom Cake Requests") searchBox.placeholder="Search requests by name, phone, theme or reference";
   if(section==="Products") return cakeManager(work,searchBox);
   searchBox.setAttribute("aria-label",searchBox.placeholder);
@@ -1102,23 +1219,14 @@ async function dashboard() {
       matches = (o) => JSON.stringify(o).toLowerCase().includes(term),
       a = orders.filter(matches);
     if(section==="Orders") a=admin.visibleOrders=admin.filterOrders(a);
-    let kind =
-        { Settings: "config", "Custom Cake Requests": "quote" }[section] ||
-        "order",
-      items =
-        kind === "config"
-          ? [admin.config]
-            : kind === "quote"
+    const kind = section==="Custom Cake Requests" ? "quote" : "order",
+      items = kind === "quote"
               ? admin.quotes.filter(matches)
               : a.sort((x, y) =>
                   Number(D.states.slice(-2).includes(x.status)) - Number(D.states.slice(-2).includes(y.status)) ||
                   x.date.localeCompare(y.date),
                 );
-    work.innerHTML =
-      (kind === "config"
-        ? '<p>Upload an image and paste the returned path into the appropriate image field.</p><input id="upload" type="file"><output></output>'
-        : "") +
-      renderEditors(kind, items);
+    work.innerHTML = renderEditors(kind, items);
     function renderEditors(kind, items) {
       return items
         .map((o) => {
@@ -1275,27 +1383,6 @@ async function dashboard() {
       if(!items.length)work.innerHTML='<p class="panel">No matching orders. Try clearing the filters.</p>';
     }
     if(kind==="quote" && !items.length) work.innerHTML='<p class="panel">No matching custom cake requests.</p>';
-    if(section==="Settings"){
-      work.insertAdjacentHTML("afterbegin",'<div class="panel"><h3>Homepage logo</h3>Choose a PNG or JPEG to display unchanged in this browser. <input id="originalLogo" type="file" accept="image/png,image/jpeg"></div>');
-      $("#originalLogo").onchange=async e=>{
-        const file=e.target.files[0];
-        if(!file)return;
-        if(!["image/png","image/jpeg"].includes(file.type)||file.size>2000000)return notice("Choose a PNG or JPEG under 2 MB");
-        const reader=new FileReader();
-        reader.onload=async()=>{
-          const image=new Image();image.src=reader.result;await image.decode();
-          await api("save",{kind:"config",id:"main",value:{...admin.config,logo:reader.result}});
-          location.reload();
-        };
-        reader.readAsDataURL(file);
-      };
-    }
-    if ($("#upload"))
-      $("#upload").onchange = async (e) => {
-        let f = new FormData();
-        f.append("image", e.target.files[0]);
-        $("output").textContent = (await api("upload", f)).url;
-      };
   }
   $("#find").oninput = draw;
   draw();

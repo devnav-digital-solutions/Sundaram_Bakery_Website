@@ -790,3 +790,32 @@ body:has(.cakeDialog[open]){overflow:hidden}
 .cakeSize input,.cakeSize select,.cakeSize button{padding:8px 3px}
 .cakeFoot span:not(:empty){flex-basis:100%}
 }
+.storeLink,.storeForm button:not(.btn){color:#803627;font-weight:600;font-size:14px}
+.storeForm{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);color:#49271b}
+.storeForm section,.admin .storeForm details{background:#fff;border:1px solid #eadbd1;padding:22px;border-radius:18px;margin:0}
+.storeForm section,.storeForm details[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.admin .storeForm h3{font-size:23px;margin:0}
+.storeForm p,.storeForm small,.storeSave span{font-size:14px;color:#785c50;line-height:1.5}
+.storeForm p{margin:-8px 0 2px}
+.storeForm label{display:block;font-weight:600;font-size:14px;min-width:0}
+.storeForm input,.admin .storeForm textarea{display:block;width:100%;min-width:0;font:inherit;font-weight:400;font-size:16px;padding:10px 12px;margin:5px 0 0;background:#fffcf9;border:1px solid #decfc4;border-radius:10px}
+.admin .storeForm textarea{min-height:74px;height:auto}
+.bannerGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.assetBox{display:flex;align-items:center;gap:20px}
+.assetBox img{width:108px;height:108px;object-fit:contain;background:#fcf4e9;border-radius:12px}
+.bannerGrid .assetBox{display:block}
+.bannerGrid img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;margin-bottom:8px}
+.assetActions,.storeSave{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.assetActions{margin-top:10px}
+.storeForm .storeUpload,.storeForm .addEntry{position:relative;padding:10px 15px;background:#faecdd;border-radius:24px;overflow:hidden;cursor:pointer;color:#692e1a;justify-self:start}
+.storeForm .storeUpload input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;height:100%}
+.storeUpload:focus-within{outline:2px solid #87362c}
+.storeForm summary{cursor:pointer;font-weight:600}
+.settingEntry{display:grid;align-items:end;grid-template-columns:1fr 2fr auto;gap:12px}
+.storeSave{position:sticky;bottom:12px;background:white;border:1px solid #eadbd1;border-radius:18px;padding:14px 20px;box-shadow:0 6px 24px #49271b17;z-index:3}
+.storeSave span{flex:1}
+.brand span{overflow-wrap:anywhere}
+@media(max-width:980px){.bannerGrid,.settingEntry,.storeForm .cakePair{grid-template-columns:1fr}.storeForm section,.admin .storeForm details{padding:16px}.storeSave{bottom:80px;padding:12px;justify-content:flex-end}.storeSave span{flex-basis:100%}.assetBox img{max-width:100%}.assetBox{gap:12px}.storeForm .storeUpload{padding:9px 12px}}
+.storeForm :is(input,textarea,summary,button){scroll-margin-block:120px 220px}
+.storeForm .storeSave{position:static}
+.storeForm.changed .storeSave{position:sticky}
