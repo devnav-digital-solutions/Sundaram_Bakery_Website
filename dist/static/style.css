@@ -731,3 +731,16 @@ section,
 .testCode strong{letter-spacing:3px;font-size:21px}
 .customerPanel [role=status]{color:#992535}
 .customerPanel [role=status]:empty{display:none}
+.history{overflow-wrap:anywhere;line-height:1.5}
+.history h2{margin:14px 0 0}
+.history p{margin:6px 0 18px}
+.history details{border:1px solid #ead8ca;border-radius:16px;margin:12px 0;overflow:hidden}
+.history summary{cursor:pointer;display:block;padding:16px;background:#fff7ef}
+.history small,.historyLink{display:block;margin-top:4px}
+.historyLink{font-size:14px;text-decoration:underline}
+.historyState{float:right;background:#f4e1cd;color:#592b19;font-weight:600;padding:3px 10px;border-radius:20px;font-size:13px}
+.historyBody{padding:0 16px 14px}
+.history ul{list-style:none;padding:0 0 12px;border-bottom:1px solid #ead8ca}
+.historyRow{display:flex;justify-content:space-between;gap:12px;margin-top:9px}
+.historyRow b{text-align:right}
+@media(max-width:520px){.historyState{float:none;display:table;margin-bottom:8px}.history{font-size:14px}}

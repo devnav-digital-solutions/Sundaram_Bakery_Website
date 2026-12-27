@@ -163,7 +163,50 @@ const list = (a) =>
     ["/#about", t("About Us", "எங்களை பற்றி")],
     ["/#contact", t("Contact", "தொடர்பு")],
   ];
-// Browser-only demonstration. This identity never grants access to stored orders.
+// Demo history is local to this browser. The on-screen OTP is not real authentication.
+function myOrders() {
+  const mobile = sessionStorage.demoMobile;
+  if (!mobile) return customerLogin();
+  const { orders = [] } = JSON.parse(localStorage.bakeryDemo || "{}");
+  const mine = orders.filter(o => {
+    const number = String(o.customerMobile || o.phone || "").replace(/[\s()-]/g, "");
+    return [mobile, "+91"+mobile, "91"+mobile, "0"+mobile].includes(number);
+  }).sort((a,b) => b.created.localeCompare(a.created));
+  const date = value => new Date(value+"T00:00:00").toLocaleDateString(
+    t("en-IN","ta-IN"), {day:"numeric",month:"short",year:"numeric"});
+  const row = (label,value) => '<div class="historyRow"><span>'+label+'</span><b>'+esc(value)+'</b></div>';
+  const cards = mine.map(o => {
+    const items = o.lines.map(l =>
+      '<li>'+row(esc(l.qty+" × "+l.name),price(l.amount))+
+      '<small>'+esc([l.variant,l.shape,l.message].filter(Boolean).join(" · "))+'</small></li>'
+    ).join("");
+    return '<details><summary><span class="historyState">'+esc(stateLabel(o.status))+'</span><b>'+
+      esc(o.id)+'</b><small>'+esc(date(o.created))+' · '+price(o.total)+'</small><span class="historyLink">'+
+      t("Order details","ஆர்டர் விவரங்கள்")+'</span></summary><div class="historyBody"><ul>'+items+'</ul>'+
+      row(t("Customer","வாடிக்கையாளர்"),o.name)+
+      row(t("Pickup date","பெறும் தேதி"),date(o.date))+
+      (o.instructions ? row(t("Instructions","குறிப்புகள்"),o.instructions) : "")+
+      (o.discount ? row(t("Discount","தள்ளுபடி"),"−"+price(o.discount)) : "")+
+      (o.tax ? row(t("Tax","வரி"),price(o.tax)) : "")+
+      row(t("Payment","கட்டணம்"),[o.method,o.payment].filter(Boolean).join(" · "))+
+      row(t("Total","மொத்தம்"),price(o.total))+'</div></details>';
+  }).join("");
+  popup('<div class="history">'+btn("customer","← "+t("My account","என் கணக்கு"))+
+    '<h2>'+t("My Orders","என் ஆர்டர்கள்")+'</h2><p>'+
+    t("Demo orders saved in this browser","இந்த உலாவியில் சேமிக்கப்பட்ட மாதிரி ஆர்டர்கள்")+
+    '</p>'+(cards || '<p>'+t("No orders yet for this number.","இந்த எண்ணுக்கு ஆர்டர்கள் இல்லை.")+'</p>'+
+    link("/cakes",all,"btn"))+'</div>');
+  modal.scrollTop = 0;
+}
+window.addEventListener("storage", e => {
+  if (e.key !== "bakeryDemo" || !modal.open || !modal.querySelector(".history")) return;
+  const expanded = [...modal.querySelectorAll("details[open] summary b")].map(el=>el.textContent);
+  const top = modal.scrollTop;
+  myOrders();
+  modal.querySelectorAll("details").forEach(el=>el.open=expanded.includes(el.querySelector("summary b").textContent));
+  modal.scrollTop = top;
+});
+
 function customerButton() {
   const bar = $(".demoBar");
   if (!bar || path === "/admin") return;
@@ -176,7 +219,11 @@ function customerLogin() {
   const phone = $('main input[name="phone"]');
   function finish(number) {
     if (number) sessionStorage.demoMobile = number;
-    else sessionStorage.removeItem("demoMobile");
+    else {
+      sessionStorage.removeItem("demoMobile");
+      sessionStorage.removeItem("receipt");
+      if (path === "/track") location.replace("/");
+    }
     if (phone && (number || phone.value === mobile)) phone.value = number;
     modal.close();
     customerButton();
@@ -184,7 +231,7 @@ function customerLogin() {
   }
   if (mobile) {
     popup('<div class="customerPanel"><h2>' + t("My account", "என் கணக்கு") +
-      '</h2><p>+91 ' + esc(mobile) + '</p>' + btn("signout", t("Log out", "வெளியேறு"), "btn") + '</div>');
+      '</h2><p>+91 ' + esc(mobile) + '</p>' + btn("history", t("My Orders", "என் ஆர்டர்கள்"), "btn") + btn("signout", t("Log out", "வெளியேறு"), "btn") + '</div>');
     modal.querySelector('[data-action="signout"]').onclick = () => finish("");
     return;
   }
@@ -1151,6 +1198,9 @@ document.onclick = async (e) => {
   if (!b) return;
   let [a, i, id] = b.dataset.action.split(":");
   switch (a) {
+    case "history":
+      myOrders();
+      break;
     case "customer":
       customerLogin();
       break;

@@ -76,12 +76,12 @@ async function api(action='',data={}){
  if(action==='calculate')return {...result,available:available(d.date,lead)}
  requireDemo(available(d.date,lead),'Choose another pickup date')
  const {cart,slot,mode,address,landmark,pin,fee,...fields}=d
- orders.unshift({...fields,...result,mode:'Pickup',id:ref,token,created:day(0),status:states[0],payment:'Pending'})
+ orders.unshift({...fields,...result,customerMobile:sessionStorage.demoMobile || d.phone,mode:'Pickup',id:ref,token,created:day(0),status:states[0],payment:'Pending'})
  commit();return {ref,token}
  }
  if(action==='quote'){
  const {image,...details}=d
- quotes.unshift({details,image:await photo(image),id:ref,token,status:'Requested',price:0})
+ quotes.unshift({details,customerMobile:sessionStorage.demoMobile || details.phone,image:await photo(image),id:ref,token,status:'Requested',price:0})
  commit();return {ref,token}
  }
  if(action==='save'){
@@ -106,7 +106,7 @@ async function api(action='',data={}){
  requireDemo(q.status!=='Converted'&&v.price>0,'Check quote status and amount')
  if(q.status==='Accepted'){
  requireDemo(available(v.date,0),'Choose another pickup date')
- orders.unshift({id:q.id,token:q.token,name:q.details.name,phone:q.details.phone,date:v.date,status:'Confirmed',created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,lines:[{id:'Custom',name:q.details.theme,qty:1,amount:q.price}]})
+ orders.unshift({id:q.id,token:q.token,customerMobile:q.customerMobile,name:q.details.name,phone:q.details.phone,date:v.date,status:'Confirmed',created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,lines:[{id:'Custom',name:q.details.theme,qty:1,amount:q.price}]})
  q.status='Converted'
  }else Object.assign(q,v,{status:'Quoted'})
  }
