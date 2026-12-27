@@ -1330,7 +1330,7 @@ async function dashboard() {
       <div class="orderFilters">
         <label>Pickup date<input type="date" id="dueDate"></label>
         <label>Order status<select id="orderState"><option value="">All statuses</option>${choices(D.states)}</select></label>
-        <label>Payment status<select id="payState"><option value="">All payments</option>${choices([...new Set(["Pending","Paid","Refunded",...orders.map(o=>o.payment)])])}</select></label>
+        <label>Payment status<select id="payState"><option value="">All payments</option>${choices(["Pending","Paid"])}</select></label>
         <button id="clearOrders">Clear filters</button>
       </div>`);
     const date=$("#dueDate"),status=$("#orderState"),payment=$("#payState");
@@ -1384,7 +1384,6 @@ async function dashboard() {
                   status: o.status,
                   notes: o.notes || "",
                   published: !!o.published,
-                  ...(D.admin==="Owner" && o.method==="Cash" && o.status!=="Cancelled" ? {payment:o.payment}:{}),
                 };
           return (
             "<details><summary>" +
@@ -1412,8 +1411,6 @@ async function dashboard() {
                 let choices =
                   k === "status"
                     ? D.states
-                    : k === "payment"
-                      ? ["Pending", "Paid", "Refunded"]
                         : typeof v === "boolean"
                           ? ["true", "false"]
                           : null;

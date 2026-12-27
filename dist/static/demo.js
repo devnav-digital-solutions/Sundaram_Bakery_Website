@@ -2,10 +2,11 @@ function requestTitle(details){
   return details.theme || [details.occasion,details.flavour].filter(Boolean).join(" · ") || "Custom cake"
 }
 const day=n=>new Date(Date.now()+19800000+86400000*n).toISOString().slice(0,10)
+const paymentFor = status => status === 'Collected' ? 'Paid' : 'Pending'
 function fresh(){
  const orders=[1,4,5,6,8,9,10,20,1,3,6,17].map((id,i)=>{
  const p=sample.products[id-1],variant=Object.keys(p.prices)[0],total=p.prices[variant],past=i>4
- return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day([0,2,5,6].includes(i)?0:past?4-i:i+1),created:day(past?4-i:0),mode:'Pickup',payment:past||i===2||sample.states[i]==='Collected'?'Paid':'Pending',method:'Cash',status:past?'Collected':sample.states[i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
+ return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day([0,2,5,6].includes(i)?0:past?4-i:i+1),created:day(past?4-i:0),mode:'Pickup',payment:paymentFor(past?'Collected':sample.states[i]),method:'Cash',status:past?'Collected':sample.states[i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
  })
  return {...sample,orders,quotes:[{id:'SB-DESIGN-01',details:{theme:'Pastel garden with sugar flowers',needed:day(6),weight:'2 kg',name:'Sample guest',phone:'Demo only'},status:'Requested',price:0}]}
 }
@@ -42,7 +43,10 @@ async function api(action='',data={}){
   localStorage.bakeryDemo=JSON.stringify(db)
  }
  const commit=()=>localStorage.bakeryDemo=JSON.stringify(db)
- if(!localStorage.bakeryDemo)commit()
+ if(!localStorage.bakeryDemo || orders.some(o=>o.payment!==paymentFor(o.status))){
+  for(const o of orders)o.payment=paymentFor(o.status)
+  commit()
+ }
  if(!action){
  const popular={}
  for(const o of orders.filter(x=>x.status==='Collected'))for(const l of o.lines)popular[l.id]=(popular[l.id]||0)+l.qty
@@ -103,9 +107,8 @@ async function api(action='',data={}){
  requireDemo(!('status' in v)||states.includes(v.status),'Choose a valid order status')
  const order=orders.find(x=>x.id===d.id)
  requireDemo(order,'Order not found')
- const collecting=order.status!=='Collected' && v.status==='Collected'
  Object.assign(order,v)
- if(collecting) order.payment='Paid'
+ order.payment=paymentFor(order.status)
  commit()
  return {status:order.status,payment:order.payment}
  }
