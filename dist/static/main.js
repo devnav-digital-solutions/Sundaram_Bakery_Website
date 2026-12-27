@@ -134,7 +134,6 @@ const occ = t(
   home = t("Home", "முகப்பு"),
   all = t("All Cakes", "கேக்குகள்"),
   custom = t("Custom Cakes", "விருப்ப கேக்"),
-  track = t("Track Order", "ஆர்டர் நிலை"),
   search = t("Search", "தேடல்"),
   basket = t("Cart", "கூடை"),
   checkout = t("Checkout", "வாங்குங்கள்"),
@@ -751,58 +750,25 @@ function dream() {
     saved(await api("quote", new FormData(e.target)));
   };
 }
-function tracking() {
-  main.innerHTML = wrap(
-    "<h2>" +
-      track +
-      '</h2><form class="panel">' +
-      field("ref", t("Reference", "ஆர்டர் எண்")) +
-      field("token", t("Private tracking key", "தனிப்பட்ட குறியீடு"), "password") +
-      submit(track) +
-      '</form><div id="receipt"></div>',
-  );
-  let f = $("main form");
-  f.onsubmit = (e) => {
-    e.preventDefault();
-    show(formData(f));
-  };
-  if (sessionStorage.receipt) show(JSON.parse(sessionStorage.receipt));
+async function confirmation() {
+  main.innerHTML = wrap('<div id="receipt" class="panel"></div>');
+  try {
+    if (sessionStorage.receipt) return await show(JSON.parse(sessionStorage.receipt));
+  } catch {
+    // The demo data may have been cleared in a different tab.
+  }
+  $("#receipt").textContent = t("No recent order found.", "சமீபத்திய ஆர்டர் இல்லை.");
 }
 async function show(a) {
-  let o = await api("track", a);
+  const o = await api("track", a);
   auth = a;
   $("#receipt").innerHTML =
-    '<div class="panel"><h3>' +
-    esc(o.id) +
-    " · " +
-    esc(stateLabel(o.status)) +
-    "</h3>" +
-    t("Save your private tracking key", "தனிப்பட்ட குறியீட்டை சேமிக்கவும்") +
-    ' <code style="overflow-wrap:anywhere">' +
-    esc(a.token) +
-    "</code>" +
+    "<h2>" + (o.lines
+      ? t("Order received", "ஆர்டர் பெறப்பட்டது")
+      : t("Request received", "கோரிக்கை பெறப்பட்டது")) +
+    "</h2><h3>" + esc(o.id) + " · " + esc(stateLabel(o.status)) + "</h3>" +
     (o.lines
-      ? "<ol>" +
-        D.states
-          .filter(
-            (s) =>
-              s !== "Cancelled" &&
-              s !==
-                (o.mode === "Delivery"
-                  ? "Ready for Pickup"
-                  : "Out for Delivery"),
-          )
-          .map(
-            (s) =>
-              "<li>" +
-              (o.status === s
-                ? "<b>● " + stateLabel(s) + "</b>"
-                : stateLabel(s)) +
-              "</li>",
-          )
-          .join("") +
-        "</ol>" +
-        o.lines
+      ? o.lines
           .map((l) => esc(l.qty + " × " + l.name + " " + (l.variant || "")))
           .join("<br>") +
         "<p>" +
@@ -815,16 +781,13 @@ async function show(a) {
             o.method,
             o.payment,
             price(o.total),
-          ].join(" · "),
+          ].filter(Boolean).join(" · "),
         ) +
         "</p>" +
         (o.method === "Online" &&
         o.payment === "Pending" &&
         o.status !== "Cancelled"
           ? btn("pay", "Pay with Razorpay · Test", "btn")
-          : "") +
-        (o.status === D.states[7] && !o.review
-          ? field("review", "Review") + btn("review", "Submit review", "btn")
           : "")
       : "<p>" +
         esc(o.details.theme) +
@@ -833,8 +796,7 @@ async function show(a) {
         "</p>" +
         esc(o.proposal) +
         (o.price ? " " + price(o.price) : "") +
-        (o.status === "Quoted" ? btn("accept", "Accept quote", "btn") : "")) +
-    "</div>";
+        (o.status === "Quoted" ? btn("accept", "Accept quote", "btn") : ""));
 }
 async function payment() {
   let opts = await api("pay", auth);
@@ -1389,7 +1351,7 @@ api().then((data) => {
       "/custom": dream,
       "/cart": shopping,
       "/checkout": shopping,
-      "/track": tracking,
+      "/track": confirmation,
       "/admin": dashboard,
     })[path] || (path.startsWith("/cake/") ? detail : landing)
   )();
