@@ -1061,11 +1061,32 @@ function cakeManager(work, searchBox) {
     work.innerHTML='<div class="cakeCount">'+cakes.length+' cakes · Changes are saved in this browser</div>'+
       cakes.map(p=>'<article class="cakeRow">'+img(p.images[0],p.name)+
       '<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.category)+' · '+esc(p.id)+'</small></div>'+
-      '<div><small>From</small><b>'+price(start(p))+'</b></div><span class="stock '+
-      (p.available&&!p.archived?'inStock':'')+'">'+(p.archived?'Hidden':p.available?'Available':'Sold out')+
-      '</span><button type="button" aria-label="Edit '+esc(p.name)+'">Edit</button></article>').join("")+
+      '<div><small>From</small><b>'+price(start(p))+'</b></div>'+
+      '<div><button type="button" class="stockSwitch" role="switch" aria-label="Available to order: '+esc(p.name)+'"></button>'+
+      (p.archived?'<small>Hidden from store</small>':'')+'</div>'+
+      '<button class="editCake" type="button" aria-label="Edit '+esc(p.name)+'">Edit</button></article>').join("")+
       (cakes.length?'':'<p>No matching cakes. Try a different name or add a cake.</p>');
-    work.querySelectorAll(".cakeRow button").forEach((b,i)=>b.onclick=()=>edit(cakes[i]));
+    work.querySelectorAll(".cakeRow").forEach((row,i)=>{
+      const cake=cakes[i], toggle=row.querySelector(".stockSwitch");
+      row.querySelector(".editCake").onclick=()=>edit(cake);
+      function renderStock(){
+        toggle.setAttribute("aria-checked",String(cake.available));
+        toggle.textContent=cake.available?"Available":"Sold Out";
+        toggle.title=cake.available?"Mark as Sold Out":"Mark as Available";
+      }
+      renderStock();
+      toggle.onclick=async()=>{
+        toggle.disabled=true;
+        const available=!cake.available;
+        try{
+          await api("save",{kind:"availability",id:cake.id,value:{available}});
+          cake.available=available;
+          renderStock();
+          notice(cake.name+" · "+toggle.textContent+(cake.archived?" · Hidden from store":""));
+        }catch(err){notice(err.message)}
+        finally{toggle.disabled=false}
+      };
+    });
   }
   searchBox.oninput=listCakes;
   listCakes();

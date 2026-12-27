@@ -89,6 +89,11 @@ async function api(action='',data={}){
  }
  if(action==='save'){
  const v=d.value
+ if(d.kind==='availability'){
+   const cake=products.find(item=>item.id===d.id)
+   requireDemo(cake && typeof v.available==='boolean','Refresh the product list and try again.')
+   cake.available=v.available
+ }
  if(d.kind==='config')db.config=v
  if(d.kind==='product'){
  requireDemo(v.images.length&&v.shapes.length&&Object.values(v.prices).length&&Object.values(v.prices).every(n=>n>0),'Check variants and photos')
