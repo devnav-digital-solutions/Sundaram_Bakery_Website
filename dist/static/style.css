@@ -914,3 +914,16 @@ body:has(.cakeDialog[open]){overflow:hidden}
   color: #942132; background: #ffe4e6; border-color: #ed9ca6;
 }
 .admin select option {color:#49271b;background:white}
+.orderTable tr[hidden]{display:none!important}
+.orderRef::after{content:" ▾"}
+.orderRef[aria-expanded=true]::after{content:" ▴"}
+.orderInfo{background:#fff8ef;border-radius:16px;padding:18px;overflow-wrap:anywhere;font-size:15px;white-space:normal}
+.orderInfo .closeOrder{float:right;color:#872738;font-weight:600;padding:8px}
+.admin .orderInfo h3{margin:0 0 16px}
+.orderInfo dl,.orderInfo .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:14px;margin:15px 0}
+.orderInfo dt{font-size:13px;color:#765449}
+.orderInfo dd{margin:0;font-weight:600}
+.orderInfo ul{padding:0;list-style:none}
+.orderInfo li{padding:10px 0;border-block:1px solid #ebdccc}
+.orderInfo li strong{float:right}
+.orderInfo .fields input,.orderInfo .fields select{display:block;width:100%;margin-top:6px}

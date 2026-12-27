@@ -1372,105 +1372,38 @@ async function dashboard() {
       matches = (o) => JSON.stringify(o).toLowerCase().includes(term),
       a = orders.filter(matches);
     if(section==="Orders") a=admin.visibleOrders=admin.filterOrders(a);
-    const kind = "order", items = a.sort((x, y) =>
+    const items = a.sort((x, y) =>
       D.states.indexOf(x.status) - D.states.indexOf(y.status) ||
       x.date.localeCompare(y.date)
     );
-    work.innerHTML = renderEditors(kind, items);
-    function renderEditors(kind, items) {
-      return items
-        .map((o) => {
-          const edit = {
-                  status: o.status,
-                  notes: o.notes || "",
-                  published: !!o.published,
-                };
-          return (
-            "<details><summary>" +
-            esc(
-              [
-                o.date,
-                o.id,
-                o.name || o.details?.theme || "Store configuration",
-                o.status,
-              ]
-                .filter(Boolean)
-                .join(" · "),
-            ) +
-            "</summary>" +
-            (o.image ? link(o.image, "Private image") : "") +
-            (edit !== o
-              ? "<pre>" +
-                esc(JSON.stringify({ ...o, digest: undefined }, null, 2)) +
-                "</pre>"
-              : "") +
-            (kind === "order" ? esc(D.states.join(" / ")) : "") +
-            '<div class="fields">' +
-            Object.entries(edit)
-              .map(([k, v]) => {
-                let choices =
-                  k === "status"
-                    ? D.states
-                        : typeof v === "boolean"
-                          ? ["true", "false"]
-                          : null;
-                let control = choices
-                  ? "<select>" +
-                    choices
-                      .map(
-                        (x) =>
-                          '<option value="' + esc(x) + '" ' +
-                          (String(v) === x ? "selected" : "") +
-                          ">" +
-                          esc(x) +
-                          "</option>",
-                      )
-                      .join("") +
-                    "</select>"
-                  : typeof v === "object"
-                    ? "<textarea>" +
-                      esc(JSON.stringify(v, null, 2)) +
-                      "</textarea>"
-                    : "<input " +
-                      (k === "id" ? "readonly " : "") +
-                      'type="' +
-                      (typeof v === "number"
-                        ? "number"
-                        : k === "date"
-                          ? "date"
-                          : "text") +
-                      '" value="' +
-                      esc(v) +
-                      '">';
-                return (
-                  '<label data-key="' +
-                  esc(k) +
-                  '" data-type="' +
-                  typeof v +
-                  '">' +
-                  esc(k) +
-                  " " +
-                  control +
-                  "</label>"
-                );
-              })
-              .join("") +
-            "</div>" +
-            btn(
-              "save:" + kind + ":" + (o.id || "main"),
-              "Save",
-              "btn",
-            ) +
-            (D.admin === "Owner" && o.pid && o.payment === "Paid"
-              ? btn("refund:order:" + o.id, "Refund")
-              : "") +
-            "</details>"
-          );
-        })
-        .join("");
+    function orderDetails(o){
+      const lines=o.lines.map(line=>`<li>
+        <b>${esc(line.qty)} × ${esc(line.name)}</b> <strong>${price(line.amount)}</strong>
+        <div>${esc([line.variant,line.shape].filter(Boolean).join(" · "))}</div>
+        ${line.message ? "<p>Cake message · "+esc(line.message)+"</p>" : ""}
+      </li>`).join("");
+      const info=(label,value)=>value?'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>':"";
+      return `<section class="orderInfo">
+        <button type="button" class="closeOrder">Close ×</button>
+        <h3>Order details</h3>
+        <dl>${info("Customer",o.name)}${info("Mobile",o.phone)}${info("Email",o.email)}
+        ${info("Pickup date",o.date)}${info("Order placed",o.created)}${info("Payment",[o.method,o.payment].filter(Boolean).join(" · "))}</dl>
+        <ul>${lines}</ul>
+        ${o.instructions?"<p>Instructions · "+esc(o.instructions)+"</p>":""}
+        ${o.proposal?"<p>Quotation · "+esc(o.proposal)+"</p>":""}
+        ${o.discount?"<p>Discount · "+price(o.discount)+"</p>":""}
+        ${o.tax?"<p>Tax · "+price(o.tax)+"</p>":""}
+        <b>Total · ${price(o.total)}</b>
+        <div class="fields">
+          <label data-key="status" data-type="string">Order status<select>${options(D.states)}</select></label>
+          <label data-key="notes" data-type="string">Staff notes<input value="${esc(o.notes)}"></label>
+          ${o.review?'<label data-key="published" data-type="boolean">Publish review<select>'+options(["false","true"])+'</select></label>':""}
+        </div>
+        ${btn("save:order:"+o.id,"Save","btn")}
+        ${D.admin==="Owner" && o.pid && o.payment==="Paid"?btn("refund:order:"+o.id,"Refund"):""}
+      </section>`;
     }
-    if (kind === "order") {
-      const editors = [...work.querySelectorAll("details")];
+    {
       const columns = ["Order number","Customer name","Phone number","Pickup date","Payment","Order status","Action"];
       work.innerHTML = '<div class="orderCount">'+items.length+(items.length===1?' order':' orders')+' · Scheduled dates in IST</div><div class="orderScroll"><table class="orderTable"><thead><tr>'+columns.map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody></tbody></table></div>';
       const body=work.querySelector("tbody");
@@ -1493,8 +1426,20 @@ async function dashboard() {
         const detail=body.insertRow();
         detail.hidden=true;
         const full=detail.insertCell();full.colSpan=7;
-        const editor=editors[n];editor.open=true;full.append(editor);
-        toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));editor.open=true};
+        detail.id="order-detail-"+n;
+        toggle.setAttribute("aria-controls",detail.id);
+        full.innerHTML=orderDetails(o);
+        full.querySelector('[data-key="status"] select').value=o.status;
+        const published=full.querySelector('[data-key="published"] select');
+        if(published)published.value=String(!!o.published);
+        function expand(open){
+          detail.hidden=!open;
+          toggle.setAttribute("aria-expanded",String(open));
+          if(!open)toggle.focus({preventScroll:true});
+        }
+        toggle.onclick=()=>expand(detail.hidden);
+        full.querySelector(".closeOrder").onclick=()=>expand(false);
+        full.onkeydown=e=>{if(e.key==="Escape")expand(false)};
         function refreshAction(){
           const changed=select.value!==o.status;
           action.disabled=!changed&&D.states.slice(-2).includes(o.status);
@@ -1518,6 +1463,14 @@ async function dashboard() {
     }
 
   }
+  window.addEventListener("storage",async e=>{
+    if(e.key!=="bakeryDemo")return;
+    const latest=await api("dashboard");
+    if(latest.orders.some(o=>!orders.some(old=>old.id===o.id))){
+      orders=admin.orders=latest.orders;
+      draw();
+    }
+  });
   $("#find").oninput = draw;
   draw();
 }
@@ -1575,6 +1528,9 @@ document.onclick = async (e) => {
       shopping();
       break;
     case "accept":
+      try { await api("accept",auth); await show(auth); }
+      catch(err){notice(err.message)}
+      break;
     case "review":
       await api(a, { ...auth, review: $("[name=review]")?.value });
       show(auth);

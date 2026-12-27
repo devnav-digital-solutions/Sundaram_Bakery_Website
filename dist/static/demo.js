@@ -47,13 +47,6 @@ async function api(action='',data={}){
   for(const o of orders)o.payment=paymentFor(o.status)
   commit()
  }
- if(!action){
- const popular={}
- for(const o of orders.filter(x=>x.status==='Collected'))for(const l of o.lines)popular[l.id]=(popular[l.id]||0)+l.qty
- return {...db,products:products.filter(p=>!p.archived),admin:'Owner',online:false,popular,reviews:orders.filter(o=>o.published&&o.review).map(o=>o.review)}
- }
- if(action==='dashboard')return db
- if(action==='upload')return {url:await photo(d.image)}
  const available=(date,h)=>{
   if(!date || c.holidays.includes(date) || date<day(0))return false
   if(date===day(0)&&new Date(Date.now()+19800000).toISOString().slice(11,16)>=c.cutoff)return false
@@ -61,6 +54,31 @@ async function api(action='',data={}){
   const deadline=Date.parse(date+'T'+c.slots.slice().sort().at(-1)+':00+05:30')
   return deadline>=Date.now()+h*36e5 && orders.filter(o=>o.date===date&&o.status!=='Cancelled').length<c.capacity*c.slots.length
  }
+ function convertQuote(q,date){
+  const existing=orders.find(o=>o.id===q.id)
+  if(existing){q.status='Converted';return existing}
+  requireDemo(available(date,0),'Pickup date unavailable. Contact the bakery to reschedule.')
+  const x=q.details
+  const order={id:q.id,token:q.token,customerMobile:q.customerMobile,name:x.name,phone:x.phone,
+   date,status:'Confirmed',created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,
+   instructions:x.instructions||'',proposal:q.proposal,
+   lines:[{id:'Custom',name:requestTitle(x),qty:1,amount:q.price,shape:x.shape,message:x.message,
+    variant:[x.weight,x.egg,x.colour].filter(Boolean).join(' · ')}]}
+  orders.unshift(order)
+  q.status='Converted'
+  return order
+ }
+ for(const q of quotes.filter(q=>q.status==='Accepted')){
+  const date=(q.date||q.details.needed).slice(0,10)
+  if(available(date,0)){convertQuote(q,date);commit()}
+ }
+ if(!action){
+ const popular={}
+ for(const o of orders.filter(x=>x.status==='Collected'))for(const l of o.lines)popular[l.id]=(popular[l.id]||0)+l.qty
+ return {...db,products:products.filter(p=>!p.archived),admin:'Owner',online:false,popular,reviews:orders.filter(o=>o.published&&o.review).map(o=>o.review)}
+ }
+ if(action==='dashboard')return db
+ if(action==='upload')return {url:await photo(d.image)}
  const ref='SB-'+crypto.randomUUID().slice(0,8).toUpperCase(),token=crypto.randomUUID().slice(0,12)
  if(action==='order'||action==='calculate'){
  let lead=0,subtotal=0
@@ -117,9 +135,7 @@ async function api(action='',data={}){
  requireDemo(q && q.status===d.expected,'Request changed. Refresh and review it again.')
  requireDemo(q.status!=='Converted'&&v.price>0,'Check quote status and amount')
  if(q.status==='Accepted'){
- requireDemo(available(v.date,0),'Choose another pickup date')
- orders.unshift({id:q.id,token:q.token,customerMobile:q.customerMobile,name:q.details.name,phone:q.details.phone,date:v.date,status:'Confirmed',created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,lines:[{id:'Custom',name:requestTitle(q.details),qty:1,amount:q.price}]})
- q.status='Converted'
+ convertQuote(q,v.date)
  }else Object.assign(q,v,{status:'Quoted'})
  }
  commit();return {}
@@ -128,7 +144,8 @@ async function api(action='',data={}){
  requireDemo(item,'Use a reference and key from this browser')
  if(action==='accept'&&item.status==='Quoted'){
  if(d.price!==undefined)requireDemo(d.price===item.price&&d.proposal===item.proposal,'Quotation changed. Review it again.')
- item.status='Accepted'
+ const order=convertQuote(item,(item.date||item.details.needed).slice(0,10))
+ commit();return order
  }
  if(action==='review'&&item.status==='Collected')item.review=d.review
  commit();return item
