@@ -1073,13 +1073,8 @@ async function dashboard() {
           const status=select.value!==o.status?select.value:"Collected";
           action.disabled=select.disabled=true;
           try{
-            await api("save",{kind:"order",id:o.id,value:{status}});
-            o.status=status;
-            select.value=status;
-            editor.querySelector('[data-key="status"] select').value=status;
-            editor.querySelector("summary").textContent=[o.date,o.slot,o.id,o.name,status].join(" · ");
-            const pre=editor.querySelector('pre');
-            if(pre)pre.textContent=JSON.stringify({...o,digest:undefined,token:undefined},null,2);
+            const updated=await api("save",{kind:"order",id:o.id,value:{status}});
+            Object.assign(o,updated);
             draw();
             notice(o.id+" · "+status);
           }finally{select.disabled=false;refreshAction()}
