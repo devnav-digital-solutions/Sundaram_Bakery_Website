@@ -1382,25 +1382,10 @@ async function dashboard() {
         <div>${esc([line.variant,line.shape].filter(Boolean).join(" · "))}</div>
         ${line.message ? "<p>Cake message · "+esc(line.message)+"</p>" : ""}
       </li>`).join("");
-      const info=(label,value)=>value?'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>':"";
       return `<section class="orderInfo">
         <button type="button" class="closeOrder">Close ×</button>
-        <h3>Order details</h3>
-        <dl>${info("Customer",o.name)}${info("Mobile",o.phone)}${info("Email",o.email)}
-        ${info("Pickup date",o.date)}${info("Order placed",o.created)}${info("Payment",[o.method,o.payment].filter(Boolean).join(" · "))}</dl>
+        <h3>Product details</h3>
         <ul>${lines}</ul>
-        ${o.instructions?"<p>Instructions · "+esc(o.instructions)+"</p>":""}
-        ${o.proposal?"<p>Quotation · "+esc(o.proposal)+"</p>":""}
-        ${o.discount?"<p>Discount · "+price(o.discount)+"</p>":""}
-        ${o.tax?"<p>Tax · "+price(o.tax)+"</p>":""}
-        <b>Total · ${price(o.total)}</b>
-        <div class="fields">
-          <label data-key="status" data-type="string">Order status<select>${options(D.states)}</select></label>
-          <label data-key="notes" data-type="string">Staff notes<input value="${esc(o.notes)}"></label>
-          ${o.review?'<label data-key="published" data-type="boolean">Publish review<select>'+options(["false","true"])+'</select></label>':""}
-        </div>
-        ${btn("save:order:"+o.id,"Save","btn")}
-        ${D.admin==="Owner" && o.pid && o.payment==="Paid"?btn("refund:order:"+o.id,"Refund"):""}
       </section>`;
     }
     {
@@ -1429,9 +1414,6 @@ async function dashboard() {
         detail.id="order-detail-"+n;
         toggle.setAttribute("aria-controls",detail.id);
         full.innerHTML=orderDetails(o);
-        full.querySelector('[data-key="status"] select').value=o.status;
-        const published=full.querySelector('[data-key="published"] select');
-        if(published)published.value=String(!!o.published);
         function expand(open){
           detail.hidden=!open;
           toggle.setAttribute("aria-expanded",String(open));
