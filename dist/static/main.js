@@ -167,11 +167,12 @@ const list = (a) =>
 function myOrders() {
   const mobile = sessionStorage.demoMobile;
   if (!mobile) return customerLogin();
-  const { orders = [] } = JSON.parse(localStorage.bakeryDemo || "{}");
-  const mine = orders.filter(o => {
-    const number = String(o.customerMobile || o.phone || "").replace(/[\s()-]/g, "");
+  const { orders = [], quotes = [] } = JSON.parse(localStorage.bakeryDemo || "{}");
+  const matchesMobile = o => {
+    const number = String(o.customerMobile || o.phone || o.details?.phone || "").replace(/[\s()-]/g, "");
     return [mobile, "+91"+mobile, "91"+mobile, "0"+mobile].includes(number);
-  }).sort((a,b) => b.created.localeCompare(a.created));
+  };
+  const mine = orders.filter(matchesMobile).sort((a,b) => b.created.localeCompare(a.created));
   const date = value => new Date(value+"T00:00:00").toLocaleDateString(
     t("en-IN","ta-IN"), {day:"numeric",month:"short",year:"numeric"});
   const row = (label,value) => '<div class="historyRow"><span>'+label+'</span><b>'+esc(value)+'</b></div>';
@@ -191,11 +192,24 @@ function myOrders() {
       row(t("Payment","கட்டணம்"),[o.method,o.payment].filter(Boolean).join(" · "))+
       row(t("Total","மொத்தம்"),price(o.total))+'</div></details>';
   }).join("");
+  const requests=quotes.filter(q=>q.status!=="Converted" && matchesMobile(q));
+  const quotesHtml=requests.map(q=>`
+    <details><summary><span class="historyState">${esc(q.status)}</span><b>${esc(q.id)}</b>
+    <small>${esc(q.details.theme)} · ${q.price?price(q.price):t("Awaiting quote","விலை காத்திருக்கிறது")}</small></summary>
+    <div class="historyBody">${row(t("Pickup date","பெறும் தேதி"),date(q.details.needed.slice(0,10)))}
+    <p>${esc(q.proposal)}</p>${q.status==="Quoted"?'<button class="btn" data-quote="'+esc(q.id)+'">'+t("Accept quotation","ஏற்கவும்")+'</button>':""}</div></details>`).join("");
   popup('<div class="history">'+btn("customer","← "+t("My account","என் கணக்கு"))+
     '<h2>'+t("My Orders","என் ஆர்டர்கள்")+'</h2><p>'+
     t("Demo orders saved in this browser","இந்த உலாவியில் சேமிக்கப்பட்ட மாதிரி ஆர்டர்கள்")+
-    '</p>'+(cards || '<p>'+t("No orders yet for this number.","இந்த எண்ணுக்கு ஆர்டர்கள் இல்லை.")+'</p>'+
-    link("/cakes",all,"btn"))+'</div>');
+    '</p>'+(quotesHtml?'<h3>'+t('Custom cake requests','விருப்ப கேக்')+'</h3>'+quotesHtml:'')+(cards || (quotesHtml?'': '<p>'+t("No orders yet for this number.","இந்த எண்ணுக்கு ஆர்டர்கள் இல்லை.")+'</p>'+
+    link("/cakes",all,"btn")))+'</div>');
+  modal.querySelectorAll("[data-quote]").forEach(button=>button.onclick=async()=>{
+    const q=requests.find(q=>q.id===button.dataset.quote);
+    try{
+      await api("accept",{ref:q.id,token:q.token,price:q.price,proposal:q.proposal});
+      myOrders();
+    }catch(err){notice(err.message)}
+  });
   modal.scrollTop = 0;
 }
 window.addEventListener("storage", e => {
@@ -832,7 +846,7 @@ async function confirmation() {
 }
 async function show(a) {
   const o = await api("track", a);
-  auth = a;
+  auth = o.status === "Quoted" ? {...a,price:o.price,proposal:o.proposal} : a;
   $("#receipt").innerHTML =
     "<h2>" + (o.lines
       ? t("Order received", "ஆர்டர் பெறப்பட்டது")
@@ -1122,6 +1136,87 @@ function cakeManager(work, searchBox) {
   }
 }
 
+function requestManager(work,searchBox){
+  const filter=document.createElement("select");
+  filter.setAttribute("aria-label","Request status");
+  filter.innerHTML=options(["All requests","Requested","Quoted","Accepted","Converted"]);
+  $(".adminHeading .row").prepend(filter);
+  const date=d=>new Date(d.slice(0,10)+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
+  const fact=(label,value)=>value?'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>':"";
+  function draw(openId){
+    const term=searchBox.value.toLowerCase().trim();
+    const requests=admin.quotes.filter(q=>(!filter.selectedIndex||filter.value===q.status)&&
+      [q.id,...Object.values(q.details)].join(" ").toLowerCase().includes(term));
+    work.innerHTML='<div class="cakeCount">'+requests.length+' matching request'+(requests.length===1?'':'s')+'</div>';
+    if(!requests.length)work.insertAdjacentHTML("beforeend",'<p class="panel">No requests match this search and status.</p>');
+    for(const q of requests){
+      const d=q.details,accepted=q.status==="Accepted",converted=q.status==="Converted";
+      const phone=String(d.phone).replace(/[^0-9]/g,"");
+      const number=phone.length===10?"91"+phone:phone;
+      const valid=/^[1-9]\d{9,14}$/.test(number);
+      const card=document.createElement("details");
+      card.className="requestCard";
+      card.open=q.id===openId;
+      const photos=(q.images||[q.image]).filter(Boolean);
+      const amount=q.price?price(q.price):"Awaiting quote";
+      card.innerHTML=`<summary>
+        ${photos.length?img(photos[0],"Reference photo"):'<span class="noPhoto">No photo</span>'}
+        <div><small>${esc(q.id)}</small><strong>${esc(d.theme)}</strong>${esc(d.name)} · ${esc(d.weight)}</div>
+        <div><small>Pickup requested</small>${date(d.needed)}</div>
+        <div><span class="stock ${accepted||converted?'inStock':''}">${esc(q.status)}</span><small>${amount}</small></div>
+        <span class="reviewRequest">Review</span></summary>
+        <div class="requestBody">
+        <div><h3>Customer</h3><b>${esc(d.name)}</b> · ${valid?link("tel:+"+number,esc(d.phone)):esc(d.phone)}
+        <h3>Cake details</h3><dl>${[["Occasion",d.occasion],["Flavour",d.flavour],["Weight",d.weight],["Preference",d.egg],["Shape",d.shape],["Colour",d.colour],["Budget",d.budget?price(d.budget):""],["Pickup date",date(d.needed)],["Cake message",d.message],["Instructions",d.instructions]].map(a=>fact(...a)).join("")}</dl>
+        <h3>Reference photos</h3>${photos.length?photos.map((u,i)=>'<button class="inspectCake" type="button">'+img(u,"Customer reference "+(i+1))+'Enlarge photo</button>').join(""):'<p>No photo uploaded.</p>'}</div>
+        <form><h3>Quotation</h3>
+        ${accepted||converted?`<strong>${amount}</strong><p>${esc(q.proposal)}</p>`:`
+        <label>Total price (₹)<input required type="number" min="1" step="0.01" name="price" placeholder="Enter total" value="${esc(q.price||"")}"></label>
+        <label>Message to customer<textarea required name="proposal" maxlength="900" placeholder="Describe the design, what’s included and any pickup instructions.">${esc(q.proposal)}</textarea></label>`}
+        ${converted?'<p>Converted to order '+esc(q.id)+'</p>':accepted?
+        '<label>Confirm pickup date<input name="date" type="date" required value="'+esc((q.date||d.needed).slice(0,10))+'"></label>'+submit("Convert to pickup order"):
+        '<small>Visible in My Orders and the request receipt in this browser. No external message is sent.</small>'+submit(q.status==="Quoted"?"Update quotation":"Send quotation")}
+        <span role="status"></span></form></div>`;
+      work.append(card);
+      card.querySelectorAll(".inspectCake").forEach((b,i)=>b.onclick=()=>popup(img(photos[i],"Customer reference","fullReference")));
+      const form=card.querySelector("form"), feedback=form.querySelector("[role=status]");
+      if(q.status==="Quoted"&&valid){
+        const body=`Hello ${d.name}, here is your quotation from ${storeName()} (${q.id}).\n${d.theme} · ${d.weight}\nPickup: ${date(d.needed)}\nTotal: ${amount}\n${q.proposal}`;
+        const share=document.createElement("a");
+        share.href="https://wa.me/"+number+"?text="+encodeURIComponent(body);
+        share.target="_blank";share.rel="noopener noreferrer";
+        share.textContent="Open WhatsApp draft ↗";
+        form.append(share);
+        form.oninput=()=>share.remove();
+      }
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        const value=accepted?{price:q.price,date:form.elements.date.value}:
+          {price:Number(form.elements.price.value),proposal:form.elements.proposal.value.trim()};
+        if(!accepted&&!value.proposal){feedback.textContent="Add a message for the customer.";return}
+        const button=form.querySelector(".btn");
+        button.disabled=true;
+        try{
+          await api("save",{kind:"quote",id:q.id,value,expected:q.status});
+          admin=await api("dashboard");
+          filter.selectedIndex=0;
+          draw(q.id);
+          notice(accepted?"Pickup order created":"Quotation saved to the customer’s demo account");
+        }catch(err){feedback.textContent=err.message;button.disabled=false}
+      };
+    }
+  }
+  searchBox.oninput=filter.onchange=()=>draw();
+  window.addEventListener("storage",async e=>{
+    if(e.key!=="bakeryDemo")return;
+    const open=work.querySelector("details[open]");
+    admin=await api("dashboard");
+    if(!open)draw();
+    else notice("Requests updated. Refresh before sending a quote.");
+  });
+  draw();
+}
+
 async function dashboard() {
   if (!D.admin) {
     main.innerHTML = wrap(
@@ -1163,7 +1258,11 @@ async function dashboard() {
   const searchBox=$("#find");
   if(section==="Orders") searchBox.value=params.get("q")||"";
   if(section==="Settings"){searchBox.remove();return storeSettings(work)}
-  if(section==="Custom Cake Requests") searchBox.placeholder="Search requests by name, phone, theme or reference";
+  if(section==="Custom Cake Requests"){
+    searchBox.placeholder="Search by customer, phone, theme or reference";
+    searchBox.setAttribute("aria-label",searchBox.placeholder);
+    return requestManager(work,searchBox);
+  }
   if(section==="Products") return cakeManager(work,searchBox);
   searchBox.setAttribute("aria-label",searchBox.placeholder);
   if(section==="Orders"){
@@ -1219,10 +1318,7 @@ async function dashboard() {
       matches = (o) => JSON.stringify(o).toLowerCase().includes(term),
       a = orders.filter(matches);
     if(section==="Orders") a=admin.visibleOrders=admin.filterOrders(a);
-    const kind = section==="Custom Cake Requests" ? "quote" : "order",
-      items = kind === "quote"
-              ? admin.quotes.filter(matches)
-              : a.sort((x, y) =>
+    const kind = "order", items = a.sort((x,y) =>
                   Number(D.states.slice(-2).includes(x.status)) - Number(D.states.slice(-2).includes(y.status)) ||
                   x.date.localeCompare(y.date),
                 );
@@ -1230,21 +1326,12 @@ async function dashboard() {
     function renderEditors(kind, items) {
       return items
         .map((o) => {
-          let edit =
-            kind === "order"
-              ? {
+          const edit = {
                   status: o.status,
                   notes: o.notes || "",
                   published: !!o.published,
                   ...(D.admin==="Owner" && o.method==="Cash" && o.status!=="Cancelled" ? {payment:o.payment}:{}),
-                }
-              : kind === "quote"
-                ? {
-                    price: o.price,
-                    proposal: o.proposal || "",
-                    date: o.details.needed.slice(0, 10),
-                  }
-                : o;
+                };
           return (
             "<details><summary>" +
             esc(
@@ -1320,11 +1407,7 @@ async function dashboard() {
             "</div>" +
             btn(
               "save:" + kind + ":" + (o.id || "main"),
-              kind === "quote"
-                ? o.status === "Accepted"
-                  ? "Convert to pickup order"
-                  : "Offer quote"
-                : "Save",
+              "Save",
               "btn",
             ) +
             (D.admin === "Owner" && o.pid && o.payment === "Paid"
@@ -1382,7 +1465,7 @@ async function dashboard() {
       });
       if(!items.length)work.innerHTML='<p class="panel">No matching orders. Try clearing the filters.</p>';
     }
-    if(kind==="quote" && !items.length) work.innerHTML='<p class="panel">No matching custom cake requests.</p>';
+
   }
   $("#find").oninput = draw;
   draw();

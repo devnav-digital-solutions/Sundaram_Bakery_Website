@@ -819,3 +819,34 @@ body:has(.cakeDialog[open]){overflow:hidden}
 .storeForm :is(input,textarea,summary,button){scroll-margin-block:120px 220px}
 .storeForm .storeSave{position:static}
 .storeForm.changed .storeSave{position:sticky}
+.admin .requestCard{background:white;border:1px solid #eadbd1;border-radius:18px;padding:0;overflow:hidden;overflow-wrap:anywhere}
+.admin .requestCard summary{display:grid;grid-template-columns:84px minmax(0,1.5fr) 1fr 1fr auto;align-items:center;gap:16px;padding:16px;cursor:pointer;font-size:15px;font-weight:400}
+.requestCard summary::-webkit-details-marker{display:none}
+.requestCard summary img,.noPhoto{width:84px;height:84px;object-fit:cover;border-radius:12px}
+.noPhoto{display:grid;place-items:center;background:#f8ecdf;font-size:13px}
+.requestCard small,.requestCard strong{display:block;margin:5px 0}
+.requestCard small,.requestCard dt{color:#765748;font-size:13px}
+.requestCard strong{font-size:18px}
+.reviewRequest{background:#faecdd;color:#752f21;font-weight:600;border-radius:24px;padding:9px 15px}
+.requestCard[open] .reviewRequest{font-size:0}
+.requestCard[open] .reviewRequest:after{content:"Close";font-size:15px}
+.requestBody{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:20px;border-top:1px solid #eadbd1}
+.requestBody h3:first-child{margin-top:0}
+.requestBody h3{margin-bottom:10px;font-size:21px}
+.requestBody dl{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.requestBody dd{margin:3px 0}
+.requestBody dl div:nth-child(n+9){grid-column:1/-1}
+.requestBody form{align-self:start;display:grid;gap:12px;background:#fff6ec;border-radius:16px;padding:18px;min-width:0}
+.requestBody form label{font-size:14px;font-weight:600}
+.requestBody form input,.admin .requestBody textarea{width:100%;min-width:0;margin-top:6px;font:inherit;font-weight:400;font-size:16px}
+.admin .requestBody textarea{height:120px}
+.requestBody a,.inspectCake{color:#8b3029;text-decoration:underline}
+.inspectCake img{display:block;width:100%;max-height:220px;object-fit:contain;border-radius:12px;margin-bottom:6px}
+.fullReference{width:100%;max-height:70vh;object-fit:contain}
+@media(max-width:1050px){
+.admin .requestCard summary{grid-template-columns:1fr 1fr;gap:12px}
+.requestBody{grid-template-columns:minmax(0,1fr);padding:14px}
+.reviewRequest{text-align:center;grid-column:1/-1}
+.requestBody form{grid-template-columns:minmax(0,1fr)}
+.requestCard summary img,.noPhoto{width:100%;height:105px}
+}

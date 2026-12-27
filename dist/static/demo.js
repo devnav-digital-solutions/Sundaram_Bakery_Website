@@ -103,6 +103,7 @@ async function api(action='',data={}){
  }
  if(d.kind==='quote'){
  let q=quotes.find(x=>x.id===d.id)
+ requireDemo(q && q.status===d.expected,'Request changed. Refresh and review it again.')
  requireDemo(q.status!=='Converted'&&v.price>0,'Check quote status and amount')
  if(q.status==='Accepted'){
  requireDemo(available(v.date,0),'Choose another pickup date')
@@ -114,7 +115,10 @@ async function api(action='',data={}){
  }
  const item=[...orders,...quotes].find(o=>o.id===d.ref&&o.token&&o.token===d.token)
  requireDemo(item,'Use a reference and key from this browser')
- if(action==='accept'&&item.status==='Quoted')item.status='Accepted'
+ if(action==='accept'&&item.status==='Quoted'){
+ if(d.price!==undefined)requireDemo(d.price===item.price&&d.proposal===item.proposal,'Quotation changed. Review it again.')
+ item.status='Accepted'
+ }
  if(action==='review'&&item.status==='Collected')item.review=d.review
  commit();return item
 }
