@@ -165,7 +165,6 @@ const list = (a) =>
     ["/custom", custom],
     ["/#about", t("About Us", "எங்களை பற்றி")],
     ["/#contact", t("Contact", "தொடர்பு")],
-    ["/track", track],
   ];
 function header() {
   $("header").classList.toggle("homeHeader",path==="/");
@@ -188,7 +187,6 @@ function header() {
     '</nav><div class="tools">' +
     btn("search", icon("search")) +
     btn("lang", t("தமிழ்", "English")) +
-    link("/track", icon("box") + track, "outline") +
     link(
       "/cart",
       icon("bag") + "<b>" + cart.reduce((s, x) => s + x.qty, 0) + "</b>",
@@ -199,7 +197,6 @@ function header() {
     link("/cakes", icon("cake") + all) +
     btn("search", icon("search") + search) +
     link("/cart", icon("bag") + basket) +
-    link("/track", icon("box") + track) +
     "</div>";
   $("header button").ariaLabel = "Menu";
   $(".tools button").ariaLabel = search;
