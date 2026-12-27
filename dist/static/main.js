@@ -139,8 +139,7 @@ const occ = t(
   namePhone =
     field("name", t("Your name", "பெயர்")) +
     field("phone", t("Mobile number", "கைபேசி எண்"), "tel"),
-  dateField = field("date", t("Preferred date", "தேதி"), "date"),
-  slotField = select("slot", t("Available time · IST", "நேரம்"), []);
+  dateField = field("date", t("Pickup date", "பெறும் தேதி"), "date");
 let C,
   P,
   D,
@@ -164,7 +163,66 @@ const list = (a) =>
     ["/#about", t("About Us", "எங்களை பற்றி")],
     ["/#contact", t("Contact", "தொடர்பு")],
   ];
+// Browser-only demonstration. This identity never grants access to stored orders.
+function customerButton() {
+  const bar = $(".demoBar");
+  if (!bar || path === "/admin") return;
+  bar.querySelector(".customerLogin")?.remove();
+  bar.insertAdjacentHTML("beforeend", btn("customer",
+    sessionStorage.demoMobile ? t("My account", "என் கணக்கு") : t("Log in", "உள்நுழைய"), "customerLogin"));
+}
+function customerLogin() {
+  const mobile = sessionStorage.demoMobile;
+  const phone = $('main input[name="phone"]');
+  function finish(number) {
+    if (number) sessionStorage.demoMobile = number;
+    else sessionStorage.removeItem("demoMobile");
+    if (phone && (number || phone.value === mobile)) phone.value = number;
+    modal.close();
+    customerButton();
+    notice(number ? t("Signed in", "உள்நுழைந்தீர்கள்") : t("Signed out", "வெளியேறினீர்கள்"));
+  }
+  if (mobile) {
+    popup('<div class="customerPanel"><h2>' + t("My account", "என் கணக்கு") +
+      '</h2><p>+91 ' + esc(mobile) + '</p>' + btn("signout", t("Log out", "வெளியேறு"), "btn") + '</div>');
+    modal.querySelector('[data-action="signout"]').onclick = () => finish("");
+    return;
+  }
+  const title = '<form class="customerPanel"><h2>' + t("Customer login", "வாடிக்கையாளர் உள்நுழைவு") + '</h2>';
+  popup(title + '<p>' + t("Demo only. Use a fictional number. No SMS will be sent.", "மாதிரி மட்டும். கற்பனை எண்ணைப் பயன்படுத்தவும். SMS அனுப்பப்படாது.") +
+    '</p><label>' + t("Mobile number (+91)", "கைபேசி எண் (+91)") +
+    '<input name="mobile" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="9876543210" required></label>' +
+    submit(t("Get test OTP", "சோதனை OTP பெறுக")) + '</form>');
+  modal.querySelector("form").onsubmit = e => {
+    e.preventDefault();
+    const number = e.target.elements.mobile.value;
+    function challenge() {
+      const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+      const expires = Date.now() + 120000;
+      popup(title + '<p>+91 ' + esc(number) + '</p><p class="testCode">' +
+        t("Test OTP", "சோதனை OTP") + ' <strong>' + code + '</strong><br>' +
+        t("Valid for 2 minutes", "2 நிமிடங்களுக்கு செல்லுபடியாகும்") + '</p><label>' +
+        t("Enter OTP", "OTP உள்ளிடவும்") +
+        '<input name="otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>' +
+        '<span role="status"></span>' + submit(t("Verify & log in", "சரிபார்த்து உள்நுழையவும்")) +
+        btn("newCode", t("Get a new OTP", "புதிய OTP பெறுக")) + '</form>');
+      const form = modal.querySelector("form");
+      form.elements.otp.focus();
+      form.querySelector('[data-action="newCode"]').onclick = challenge;
+      form.onsubmit = event => {
+        event.preventDefault();
+        const error = form.querySelector('[role="status"]');
+        if (Date.now() >= expires) error.textContent = t("OTP expired. Get a new code.", "OTP காலாவதியானது. புதிய OTP பெறவும்.");
+        else if (form.elements.otp.value !== code) error.textContent = t("Incorrect OTP. Try again.", "தவறான OTP. மீண்டும் முயற்சிக்கவும்.");
+        else { form.remove(); finish(number); }
+      };
+    }
+    challenge();
+  };
+}
+
 function header() {
+  customerButton();
   $("header").classList.toggle("homeHeader",path==="/");
   $("header").innerHTML =
     btn("menu", icon("menu") + "<span hidden>Menu</span>", "mobile") +
@@ -502,7 +560,6 @@ function detail() {
       field("message", t("Message on cake", "கேக்கில் செய்தி"), "text", false) +
       '<div class="form">' +
       dateField +
-      slotField +
       '</div><br><div class="row">' +
       (p.available
         ? submit(t("Add to Cart", "கூடையில் சேர்")) +
@@ -518,7 +575,7 @@ function detail() {
       cards(P.filter((x) => x.id !== p.id).slice(0, 3)),
   );
   const f = $("#options");
-  f.date.required = f.slot.required = false;
+  f.date.required = false;
   f.oninput = async (e) => {
     $(".price").textContent = price(p.prices[f.variant.value] * f.qty.value);
     if (e?.target === f.date) {
@@ -526,8 +583,7 @@ function detail() {
         date: f.date.value,
         cart: [{ ...formData(f), id: p.id, qty: 1 }],
       });
-      f.slot.innerHTML = options(a.slots);
-      if (!a.slots.length) notice("Select a later date");
+      f.date.setCustomValidity(f.date.value && !a.available ? t("Choose another pickup date", "வேறு தேதியைத் தேர்ந்தெடுக்கவும்") : "");
     }
   };
   f.oninput();
@@ -628,12 +684,9 @@ function shopping() {
           .join("") +
         "</div>";
       if (buy) {
-        const preferred = cart.at(-1);
-        summary.slot = preferred.date === f.date.value && a.slots.includes(preferred.slot)
-          ? preferred.slot : a.slots[0];
-        f.date.setCustomValidity(f.date.value && !summary.slot
+        f.date.setCustomValidity(f.date.value && !a.available
           ? t("Choose another pickup date", "வேறு தேதியைத் தேர்ந்தெடுக்கவும்") : "");
-        if (f.date.value && !a.slots.length) notice("Choose another date");
+        if (f.date.value && !a.available) notice("Choose another date");
       }
     } catch (e) {
       if (n === seq) $("#summary").textContent = e.message;
@@ -653,7 +706,7 @@ function shopping() {
     if (!buy) return (location.href = "/checkout");
     e.submitter.disabled = true;
     try {
-      let a = await api("order", { ...d, slot: summary.slot, cart, total: summary.total });
+      let a = await api("order", { ...d, cart, total: summary.total });
       cart = [];
       persist();
       sessionStorage.removeItem("pref");
@@ -708,7 +761,7 @@ function dream() {
         )
         .join("") +
       select("egg", t("Preference", "வகை"), ["Egg", "Eggless"]) +
-      field("needed", t("Date & time", "தேதி நேரம்"), "datetime-local") +
+      field("needed", t("Pickup date", "பெறும் தேதி"), "date") +
       field("image", t("Reference photo", "படம்"), "file", false) +
       submit(t("Request quote", "விலை கேட்க")) +
       "</form>",
@@ -745,7 +798,6 @@ async function show(a) {
             o.mode === "Pickup" ? t("Store pickup", "கடையில் நேரில் பெறுதல்") : o.mode,
             o.address,
             o.date,
-            o.slot,
             o.method,
             o.payment,
             price(o.total),
@@ -760,7 +812,7 @@ async function show(a) {
       : "<p>" +
         esc(o.details.theme) +
         " · " +
-        esc(o.details.needed) +
+        esc(o.details.needed.slice(0,10)) +
         "</p>" +
         esc(o.proposal) +
         (o.price ? " " + price(o.price) : "") +
@@ -894,7 +946,7 @@ async function dashboard() {
               ? admin.quotes.filter(matches)
               : a.sort((x, y) =>
                   Number(D.states.slice(-2).includes(x.status)) - Number(D.states.slice(-2).includes(y.status)) ||
-                  (x.date + x.slot).localeCompare(y.date + y.slot),
+                  x.date.localeCompare(y.date),
                 );
     if (kind === "product")
       items = [
@@ -922,7 +974,6 @@ async function dashboard() {
                     price: o.price,
                     proposal: o.proposal || "",
                     date: o.details.needed.slice(0, 10),
-                    slot: C.slots[0],
                   }
                 : kind === "product"
                   ? {
@@ -937,7 +988,6 @@ async function dashboard() {
             esc(
               [
                 o.date,
-                o.slot,
                 o.id,
                 o.name || o.details?.theme || "Store configuration",
                 o.status,
@@ -961,8 +1011,6 @@ async function dashboard() {
                     ? D.states
                     : k === "payment"
                       ? ["Pending", "Paid", "Refunded"]
-                      : k === "slot"
-                        ? C.slots
                         : typeof v === "boolean"
                           ? ["true", "false"]
                           : null;
@@ -1041,7 +1089,7 @@ async function dashboard() {
         const toggle=cell(0,'<button class="orderRef" aria-expanded="false">'+esc(o.id)+'</button>').firstChild;
         cell(1,esc(o.name));
         cell(2,esc(o.phone));
-        cell(3,esc(new Date(o.date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}))+'<small>'+esc(o.slot)+' · '+esc(o.mode)+'</small>');
+        cell(3,esc(new Date(o.date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}))+'<small>'+esc(o.mode)+'</small>');
         cell(4,'<b>'+price(o.total)+'</b><small>'+esc(o.payment)+'</small>');
         const select=cell(5,'<select aria-label="Status for '+esc(o.id)+'">'+D.states.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join('')+'</select>').firstChild;
         select.value=o.status;
@@ -1103,6 +1151,9 @@ document.onclick = async (e) => {
   if (!b) return;
   let [a, i, id] = b.dataset.action.split(":");
   switch (a) {
+    case "customer":
+      customerLogin();
+      break;
     case "lang":
       localStorage.ta = ta ? "0" : "1";
       location.reload();
@@ -1179,7 +1230,7 @@ document.onclick = async (e) => {
       location.reload();
       break;
     case "csv": {
-      let keys = "id date slot mode method status payment total".split(" "),
+      let keys = "id date mode method status payment total".split(" "),
         csv = [
           keys.join(","),
           ...(admin.visibleOrders || admin.orders).map((o) =>
@@ -1223,6 +1274,8 @@ api().then((data) => {
       "/admin": dashboard,
     })[path] || (path.startsWith("/cake/") ? detail : landing)
   )();
+  const phone = $('main input[name="phone"]');
+  if (phone && sessionStorage.demoMobile && path !== "/admin") phone.value = sessionStorage.demoMobile;
   if (location.hash)
     document.getElementById(location.hash.slice(1))?.scrollIntoView();
 });

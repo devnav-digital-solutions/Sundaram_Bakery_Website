@@ -2,9 +2,9 @@ const day=n=>new Date(Date.now()+19800000+86400000*n).toISOString().slice(0,10)
 function fresh(){
  const orders=[1,4,5,6,8,9,10,20,1,3,6,17].map((id,i)=>{
  const p=sample.products[id-1],variant=Object.keys(p.prices)[0],total=p.prices[variant],past=i>4
- return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day([0,2,5,6].includes(i)?0:past?4-i:i+1),created:day(past?4-i:0),slot:sample.config.slots[i%3],mode:'Pickup',payment:past||i===2||sample.states[i]==='Collected'?'Paid':'Pending',method:'Cash',status:past?'Collected':sample.states[i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
+ return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day([0,2,5,6].includes(i)?0:past?4-i:i+1),created:day(past?4-i:0),mode:'Pickup',payment:past||i===2||sample.states[i]==='Collected'?'Paid':'Pending',method:'Cash',status:past?'Collected':sample.states[i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
  })
- return {...sample,orders,quotes:[{id:'SB-DESIGN-01',details:{theme:'Pastel garden with sugar flowers',needed:day(6)+'T14:00',weight:'2 kg',name:'Sample guest',phone:'Demo only'},status:'Requested',price:0}]}
+ return {...sample,orders,quotes:[{id:'SB-DESIGN-01',details:{theme:'Pastel garden with sugar flowers',needed:day(6),weight:'2 kg',name:'Sample guest',phone:'Demo only'},status:'Requested',price:0}]}
 }
 function requireDemo(ok,msg){if(!ok)throw Error(msg)}
 async function photo(file){
@@ -30,6 +30,7 @@ async function api(action='',data={}){
   for(const o of orders) if(o.id.startsWith('SB-DEMO-')) o.mode='Pickup'
   localStorage.bakeryDemo=JSON.stringify(db)
  }
+ if(c.faq['Can I collect my cake?']?.includes('date and time')) c.faq['Can I collect my cake?']=sample.config.faq['Can I collect my cake?']
  const states=sample.states
  if(JSON.stringify(db.states)!==JSON.stringify(states)){
   const legacy={'Awaiting Confirmation':'Order Placed','Baking in Progress':'Confirmed','Decorating':'Confirmed','Out for Delivery':'Ready for Pickup','Delivered or Collected':'Collected','Delivered':'Collected'}
@@ -46,7 +47,13 @@ async function api(action='',data={}){
  }
  if(action==='dashboard')return db
  if(action==='upload')return {url:await photo(d.image)}
- const slots=(date,h)=>c.holidays.includes(date)||date===day(0)&&new Date(Date.now()+19800000).toISOString().slice(11,16)>=c.cutoff?[]:c.slots.filter(s=>Date.parse(date+'T'+s+':00+05:30')>=Date.now()+h*36e5&&orders.filter(o=>o.date===date&&o.slot===s&&o.status!=='Cancelled').length<c.capacity)
+ const available=(date,h)=>{
+  if(!date || c.holidays.includes(date) || date<day(0))return false
+  if(date===day(0)&&new Date(Date.now()+19800000).toISOString().slice(11,16)>=c.cutoff)return false
+  // Use the bakery's closing deadline and daily capacity without booking a time.
+  const deadline=Date.parse(date+'T'+c.slots.slice().sort().at(-1)+':00+05:30')
+  return deadline>=Date.now()+h*36e5 && orders.filter(o=>o.date===date&&o.status!=='Cancelled').length<c.capacity*c.slots.length
+ }
  const ref='SB-'+crypto.randomUUID().slice(0,8).toUpperCase(),token=crypto.randomUUID().slice(0,12)
  if(action==='order'||action==='calculate'){
  let lead=0,subtotal=0
@@ -54,7 +61,8 @@ async function api(action='',data={}){
  const p=products.find(p=>p.id===x.id)
  requireDemo(p?.available&&!p.archived&&p.prices[x.variant],'Check cake availability')
  lead=Math.max(lead,p.lead);const amount=p.prices[x.variant]*x.qty;subtotal+=amount
- return {...x,name:p.name,amount}
+ const {slot,...line}=x
+ return {...line,name:p.name,amount}
  })
  let discount=0,coupon=d.coupon?.trim().toUpperCase()
  if(coupon){
@@ -65,9 +73,9 @@ async function api(action='',data={}){
  }
  const tax=Math.round((subtotal-discount)*c.tax/100),total=subtotal-discount+tax
  const result={subtotal,discount,tax,total,lines,coupon}
- if(action==='calculate')return {...result,slots:slots(d.date,lead)}
- requireDemo(slots(d.date,lead).includes(d.slot),'Choose another pickup date')
- const {cart,mode,address,landmark,pin,fee,...fields}=d
+ if(action==='calculate')return {...result,available:available(d.date,lead)}
+ requireDemo(available(d.date,lead),'Choose another pickup date')
+ const {cart,slot,mode,address,landmark,pin,fee,...fields}=d
  orders.unshift({...fields,...result,mode:'Pickup',id:ref,token,created:day(0),status:states[0],payment:'Pending'})
  commit();return {ref,token}
  }
@@ -97,8 +105,8 @@ async function api(action='',data={}){
  let q=quotes.find(x=>x.id===d.id)
  requireDemo(q.status!=='Converted'&&v.price>0,'Check quote status and amount')
  if(q.status==='Accepted'){
- requireDemo(slots(v.date,0).includes(v.slot),'Choose a future time')
- orders.unshift({id:q.id,token:q.token,name:q.details.name,phone:q.details.phone,date:v.date,slot:v.slot,status:'Confirmed',created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,lines:[{id:'Custom',name:q.details.theme,qty:1,amount:q.price}]})
+ requireDemo(available(v.date,0),'Choose another pickup date')
+ orders.unshift({id:q.id,token:q.token,name:q.details.name,phone:q.details.phone,date:v.date,status:'Confirmed',created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,lines:[{id:'Custom',name:q.details.theme,qty:1,amount:q.price}]})
  q.status='Converted'
  }else Object.assign(q,v,{status:'Quoted'})
  }

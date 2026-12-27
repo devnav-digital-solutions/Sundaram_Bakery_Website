@@ -724,3 +724,10 @@ section,
 #clearOrders{color:var(--rose);height:46px;text-decoration:underline;font-size:14px}
 @media(max-width:1000px){.orderViews{grid-template-columns:1fr;gap:6px}.orderViews button{padding:8px 12px}.orderFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.orderFilters label,.orderFilters select,.orderFilters input{font-size:13px}.orderFilters input,.orderFilters select{padding:6px}}
 
+.demoBar .customerLogin{display:inline-block;background:#fff3de;color:#532718;font-weight:700;border-radius:20px;padding:5px 14px;margin-left:12px}
+.customerPanel{display:grid;gap:16px;max-width:390px;margin:18px auto}
+.customerPanel h2,.customerPanel p{margin:0}
+.customerPanel .testCode{background:#fff4e7;border-radius:14px;padding:16px}
+.testCode strong{letter-spacing:3px;font-size:21px}
+.customerPanel [role=status]{color:#992535}
+.customerPanel [role=status]:empty{display:none}
