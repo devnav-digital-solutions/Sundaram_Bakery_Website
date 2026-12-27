@@ -182,7 +182,7 @@ function myOrders() {
       '<li>'+row(esc(l.qty+" × "+l.name),price(l.amount))+
       '<small>'+esc([l.variant,l.shape,l.message].filter(Boolean).join(" · "))+'</small></li>'
     ).join("");
-    return '<details><summary><span class="historyState">'+esc(stateLabel(o.status))+'</span><b>'+
+    return '<details><summary><span class="historyState" data-status="'+esc(o.status)+'">'+esc(stateLabel(o.status))+'</span><b>'+
       esc(o.id)+'</b><small>'+esc(date(o.created))+' · '+price(o.total)+'</small><span class="historyLink">'+
       t("Order details","ஆர்டர் விவரங்கள்")+'</span></summary><div class="historyBody"><ul>'+items+'</ul>'+
       row(t("Customer","வாடிக்கையாளர்"),o.name)+
@@ -1501,7 +1501,7 @@ async function dashboard() {
         function refreshAction(){
           const changed=select.value!==o.status;
           action.disabled=!changed&&D.states.slice(-2).includes(o.status);
-          action.textContent=changed?'Save status':action.disabled?o.status:'Mark collected';
+          action.textContent=changed?'Save status':action.disabled?o.status:'Paid&Collected';
           row.classList.toggle('finished',o.status==="Collected");
         }
         refreshAction();

@@ -893,19 +893,24 @@ body:has(.cakeDialog[open]){overflow:hidden}
   padding-inline: 12px 4px;
   max-width: 100%;
 }
-.admin select:has(option[value="Order Placed"]:checked) {
+.admin select:has(option[value="Order Placed"]:checked),
+.historyState[data-status="Order Placed"] {
   color: #794000; background: #fff0c2; border-color: #eab849;
 }
-.admin select:has(option[value="Confirmed"]:checked) {
+.admin select:has(option[value="Confirmed"]:checked),
+.historyState[data-status="Confirmed"] {
   color: #15498b; background: #e1efff; border-color: #91b9ee;
 }
-.admin select:has(option[value="Ready for Pickup"]:checked) {
+.admin select:has(option[value="Ready for Pickup"]:checked),
+.historyState[data-status="Ready for Pickup"] {
   color: #642c91; background: #f1e5ff; border-color: #c6a1e7;
 }
-.admin select:has(option[value="Collected"]:checked) {
+.admin select:has(option[value="Collected"]:checked),
+.historyState[data-status="Collected"] {
   color: #155839; background: #dcf6e6; border-color: #86c9a2;
 }
-.admin select:has(option[value="Cancelled"]:checked) {
+.admin select:has(option[value="Cancelled"]:checked),
+.historyState[data-status="Cancelled"] {
   color: #942132; background: #ffe4e6; border-color: #ed9ca6;
 }
 .admin select option {color:#49271b;background:white}
