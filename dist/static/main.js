@@ -161,6 +161,7 @@ const list = (a) =>
     ["/cakes", all],
     ["/custom", custom],
     ["/#about", t("About Us", "எங்களை பற்றி")],
+    ["/faq", "FAQ"],
     ["/#contact", t("Contact", "தொடர்பு")],
   ];
 // Demo history is local to this browser. The on-screen OTP is not real authentication.
@@ -301,7 +302,7 @@ function header() {
       all + ' <span style="font-size:12px">⌄</span>',
       path == "/cakes" ? "active" : "",
     ) +
-    list(menu.slice(2, 5)) +
+    list(menu.slice(2)) +
     '</nav><div class="tools">' +
     btn("search", icon("search")) +
     btn("lang", t("தமிழ்", "English")) +
@@ -328,6 +329,9 @@ const faq = (obj) =>
     )
     .join("");
 function footer() {
+  const policies = ta && Object.keys(C.tamilPolicies).length ? C.tamilPolicies : C.policies;
+  const visiblePolicies = path === "/" ? Object.fromEntries(Object.entries(policies)
+    .filter(([name]) => !/^(privacy|terms|allergens|தனியுரிமை|விதிமுறைகள்|ஒவ்வாமை)$/i.test(name.trim()))) : policies;
   $("footer").innerHTML =
     '<div id="contact"><h3>' + esc(storeName()) + '</h3>' +
     esc(C.contact).replaceAll("\n","<br>") +
@@ -345,9 +349,7 @@ function footer() {
       "மாதிரி விலைகள் மற்றும் படங்கள். சோதனை விவரங்களை மட்டும் பயன்படுத்தவும்.",
     ) +
     "</p>" +
-    faq(
-      ta && Object.keys(C.tamilPolicies).length ? C.tamilPolicies : C.policies,
-    ) +
+    faq(visiblePolicies) +
     "</div>";
   if (/^\d{10,15}$/.test(C.whatsapp))
     $("footer").innerHTML += link(
@@ -510,13 +512,16 @@ function landing() {
         "</div>" +
         D.reviews
           .map((r) => "<blockquote>" + esc(r) + "</blockquote>")
-          .join("") +
-        "<h2>" +
-        t("Frequently Asked Questions", "அடிக்கடி கேட்கப்படும் கேள்விகள்") +
-        "</h2>" +
-        faq(ta && Object.keys(C.tamilFAQ).length ? C.tamilFAQ : C.faq),
+          .join(""),
     );
   hero();
+}
+function faqPage() {
+  document.title = "FAQ · " + storeName();
+  const questions = ta && Object.keys(C.tamilFAQ).length ? C.tamilFAQ : C.faq;
+  main.innerHTML = wrap('<section class="faqPage"><h1>' +
+    t("Frequently Asked Questions", "அடிக்கடி கேட்கப்படும் கேள்விகள்") +
+    "</h1>" + faq(questions) + "</section>");
 }
 function catalog() {
   main.innerHTML = wrap(
@@ -1593,6 +1598,7 @@ api().then((data) => {
   (
     ({
       "/": landing,
+      "/faq": faqPage,
       "/cakes": params.has("cake") ? detail : catalog,
       "/custom": dream,
       "/cart": shopping,
