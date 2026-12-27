@@ -1,3 +1,6 @@
+function requestTitle(details){
+  return details.theme || [details.occasion,details.flavour].filter(Boolean).join(" · ") || "Custom cake"
+}
 const day=n=>new Date(Date.now()+19800000+86400000*n).toISOString().slice(0,10)
 function fresh(){
  const orders=[1,4,5,6,8,9,10,20,1,3,6,17].map((id,i)=>{
@@ -107,7 +110,7 @@ async function api(action='',data={}){
  requireDemo(q.status!=='Converted'&&v.price>0,'Check quote status and amount')
  if(q.status==='Accepted'){
  requireDemo(available(v.date,0),'Choose another pickup date')
- orders.unshift({id:q.id,token:q.token,customerMobile:q.customerMobile,name:q.details.name,phone:q.details.phone,date:v.date,status:'Confirmed',created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,lines:[{id:'Custom',name:q.details.theme,qty:1,amount:q.price}]})
+ orders.unshift({id:q.id,token:q.token,customerMobile:q.customerMobile,name:q.details.name,phone:q.details.phone,date:v.date,status:'Confirmed',created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,lines:[{id:'Custom',name:requestTitle(q.details),qty:1,amount:q.price}]})
  q.status='Converted'
  }else Object.assign(q,v,{status:'Quoted'})
  }

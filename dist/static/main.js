@@ -196,7 +196,7 @@ function myOrders() {
   const requests=quotes.filter(q=>q.status!=="Converted" && matchesMobile(q));
   const quotesHtml=requests.map(q=>`
     <details><summary><span class="historyState">${esc(q.status)}</span><b>${esc(q.id)}</b>
-    <small>${esc(q.details.theme)} · ${q.price?price(q.price):t("Awaiting quote","விலை காத்திருக்கிறது")}</small></summary>
+    <small>${esc(requestTitle(q.details))} · ${q.price?price(q.price):t("Awaiting quote","விலை காத்திருக்கிறது")}</small></summary>
     <div class="historyBody">${row(t("Pickup date","பெறும் தேதி"),date(q.details.needed.slice(0,10)))}
     <p>${esc(q.proposal)}</p>${q.status==="Quoted"?'<button class="btn" data-quote="'+esc(q.id)+'">'+t("Accept quotation","ஏற்கவும்")+'</button>':""}</div></details>`).join("");
   popup('<div class="history">'+btn("customer","← "+t("My account","என் கணக்கு"))+
@@ -328,11 +328,7 @@ const faq = (obj) =>
         "<details><summary>" + esc(k) + "</summary>" + esc(v) + "</details>",
     )
     .join("");
-const isCancellation = name => /^(cancellation (and|&) refunds|ரத்து மற்றும் பணத்தைத் திரும்பப் பெறுதல்)$/i.test(name.trim());
 function footer() {
-  const policies = ta && Object.keys(C.tamilPolicies).length ? C.tamilPolicies : C.policies;
-  const visiblePolicies = ["/", "/faq"].includes(path) ? Object.fromEntries(Object.entries(policies)
-    .filter(([name]) => !isCancellation(name) && (path === "/faq" || !/^(privacy|terms|allergens|தனியுரிமை|விதிமுறைகள்|ஒவ்வாமை)$/i.test(name.trim())))) : policies;
   $("footer").innerHTML =
     '<div id="contact"><h3>' + esc(storeName()) + '</h3>' +
     esc(C.contact).replaceAll("\n","<br>") +
@@ -350,7 +346,6 @@ function footer() {
       "மாதிரி விலைகள் மற்றும் படங்கள். சோதனை விவரங்களை மட்டும் பயன்படுத்தவும்.",
     ) +
     "</p>" +
-    faq(visiblePolicies) +
     "</div>";
   if (/^\d{10,15}$/.test(C.whatsapp))
     $("footer").innerHTML += link(
@@ -520,10 +515,8 @@ function landing() {
 function faqPage() {
   document.title = "FAQ · " + storeName();
   const questions = ta && Object.keys(C.tamilFAQ).length ? C.tamilFAQ : C.faq;
-  const cancellation = Object.entries(ta ? C.tamilPolicies : {}).find(([k]) => isCancellation(k))
-    || Object.entries(C.policies).find(([k]) => isCancellation(k));
-  const entries = {...questions};
-  if (cancellation && !Object.keys(entries).some(isCancellation)) entries[cancellation[0]] = cancellation[1];
+  const policies = ta && Object.keys(C.tamilPolicies).length ? C.tamilPolicies : C.policies;
+  const entries = {...questions, ...policies};
   main.innerHTML = wrap('<section class="faqPage"><h1>' +
     t("Frequently Asked Questions", "அடிக்கடி கேட்கப்படும் கேள்விகள்") +
     "</h1>" + faq(entries) + "</section>");
@@ -807,10 +800,8 @@ function dream() {
         "Weight",
         "Shape",
         "Colour",
-        "Theme",
         "Message",
         "Budget",
-        "Instructions",
       ]
         .map((l, i) =>
           field(
@@ -823,14 +814,12 @@ function dream() {
                 "எடை",
                 "வடிவம்",
                 "நிறம்",
-                "கருத்து",
                 "செய்தி",
                 "பட்ஜெட்",
-                "குறிப்புகள்",
               ][i],
             ),
-            i === 7 ? "number" : "text",
-            i < 6,
+            l === "Budget" ? "number" : "text",
+            !["Message", "Budget"].includes(l),
           ),
         )
         .join("") +
@@ -884,7 +873,7 @@ async function show(a) {
           ? btn("pay", "Pay with Razorpay · Test", "btn")
           : "")
       : "<p>" +
-        esc(o.details.theme) +
+        esc(requestTitle(o.details)) +
         " · " +
         esc(o.details.needed.slice(0,10)) +
         "</p>" +
@@ -1171,7 +1160,7 @@ function requestManager(work,searchBox){
       const amount=q.price?price(q.price):"Awaiting quote";
       card.innerHTML=`<summary>
         ${photos.length?img(photos[0],"Reference photo"):'<span class="noPhoto">No photo</span>'}
-        <div><small>${esc(q.id)}</small><strong>${esc(d.theme)}</strong>${esc(d.name)} · ${esc(d.weight)}</div>
+        <div><small>${esc(q.id)}</small><strong>${esc(requestTitle(d))}</strong>${esc(d.name)} · ${esc(d.weight)}</div>
         <div><small>Pickup requested</small>${date(d.needed)}</div>
         <div><span class="stock ${accepted||converted?'inStock':''}">${esc(q.status)}</span><small>${amount}</small></div>
         <span class="reviewRequest">Review</span></summary>
@@ -1191,7 +1180,7 @@ function requestManager(work,searchBox){
       card.querySelectorAll(".inspectCake").forEach((b,i)=>b.onclick=()=>popup(img(photos[i],"Customer reference","fullReference")));
       const form=card.querySelector("form"), feedback=form.querySelector("[role=status]");
       if(q.status==="Quoted"&&valid){
-        const body=`Hello ${d.name}, here is your quotation from ${storeName()} (${q.id}).\n${d.theme} · ${d.weight}\nPickup: ${date(d.needed)}\nTotal: ${amount}\n${q.proposal}`;
+        const body=`Hello ${d.name}, here is your quotation from ${storeName()} (${q.id}).\n${requestTitle(d)} · ${d.weight}\nPickup: ${date(d.needed)}\nTotal: ${amount}\n${q.proposal}`;
         const share=document.createElement("a");
         share.href="https://wa.me/"+number+"?text="+encodeURIComponent(body);
         share.target="_blank";share.rel="noopener noreferrer";
@@ -1269,7 +1258,7 @@ async function dashboard() {
   if(section==="Orders") searchBox.value=params.get("q")||"";
   if(section==="Settings"){searchBox.remove();return storeSettings(work)}
   if(section==="Custom Cake Requests"){
-    searchBox.placeholder="Search by customer, phone, theme or reference";
+    searchBox.placeholder="Search by customer, phone, occasion or reference";
     searchBox.setAttribute("aria-label",searchBox.placeholder);
     return requestManager(work,searchBox);
   }
