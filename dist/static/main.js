@@ -1425,7 +1425,7 @@ async function dashboard() {
         function refreshAction(){
           const changed=select.value!==o.status;
           action.disabled=!changed&&D.states.slice(-2).includes(o.status);
-          action.textContent=changed?'Save status':action.disabled?o.status:'Paid&Collected';
+          action.textContent=changed?'Save status':action.disabled?o.status:'Paid & Collected';
           row.classList.toggle('finished',o.status==="Collected");
         }
         refreshAction();
