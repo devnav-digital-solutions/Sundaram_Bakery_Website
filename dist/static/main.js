@@ -580,22 +580,13 @@ function shopping() {
         ? '<div class="form">' +
           namePhone +
           field("email", "Email", "email", false) +
-          field("recipient", t("Recipient", "பெறுநர்"), "text", false) +
-          field(
-            "recipientPhone",
-            t("Recipient mobile", "பெறுநர் எண்"),
-            "tel",
-            false,
-          ) +
           field("instructions", t("Instructions", "குறிப்புகள்"), "text", false) +
           "</div>"
         : "") +
       "<p><strong>" + t("Store pickup", "கடையில் நேரில் பெறுதல்") + "</strong></p>" +
-      field("coupon", t("Coupon", "கூப்பன்"), "text", false) +
       (buy
         ? '<div class="form">' +
           dateField +
-          slotField +
           "</div>" +
           select("method", t("Payment", "கட்டணம்"), [])
         : "") +
@@ -606,9 +597,7 @@ function shopping() {
   let f = $("#purchase"),
     pref = JSON.parse(sessionStorage.pref || "{}"),
     seq = 0;
-  for (let k of ["coupon", "date"])
-    if (f.elements[k] && (pref[k] || cart.at(-1)[k]))
-      f.elements[k].value = pref[k] || cart.at(-1)[k];
+  if (buy) f.date.value = pref.date || cart.at(-1).date || "";
   async function refresh() {
     let n = ++seq;
     if (buy)
@@ -624,13 +613,13 @@ function shopping() {
       summary = a;
       $("#summary").innerHTML =
         '<div class="panel">' +
-        ["subtotal", "discount", "tax", "total"]
+        ["subtotal", "tax", "total"]
           .map(
             (k, i) =>
               '<div class="between">' +
               t(
-                ["Subtotal", "Discount", "Tax", "Total"],
-                ["தொகை", "தள்ளுபடி", "வரி", "மொத்தம்"],
+                ["Subtotal", "Tax", "Total"],
+                ["தொகை", "வரி", "மொத்தம்"],
               )[i] +
               "<b>" +
               price(a[k]) +
@@ -639,9 +628,11 @@ function shopping() {
           .join("") +
         "</div>";
       if (buy) {
-        let old = f.slot.value || cart.at(-1).slot;
-        f.slot.innerHTML = options(a.slots);
-        if (a.slots.includes(old)) f.slot.value = old;
+        const preferred = cart.at(-1);
+        summary.slot = preferred.date === f.date.value && a.slots.includes(preferred.slot)
+          ? preferred.slot : a.slots[0];
+        f.date.setCustomValidity(f.date.value && !summary.slot
+          ? t("Choose another pickup date", "வேறு தேதியைத் தேர்ந்தெடுக்கவும்") : "");
         if (f.date.value && !a.slots.length) notice("Choose another date");
       }
     } catch (e) {
@@ -649,7 +640,7 @@ function shopping() {
     }
   }
   f.oninput = (e) => {
-    if (["coupon", "date"].includes(e.target.name)) refresh();
+    if (e.target === f.date) refresh();
   };
   refresh();
   f.onsubmit = async (e) => {
@@ -657,13 +648,12 @@ function shopping() {
     if (!summary) return refresh();
     const d = formData(f);
     sessionStorage.pref = JSON.stringify({
-      coupon: d.coupon,
       date: d.date,
     });
     if (!buy) return (location.href = "/checkout");
     e.submitter.disabled = true;
     try {
-      let a = await api("order", { ...d, cart, total: summary.total });
+      let a = await api("order", { ...d, slot: summary.slot, cart, total: summary.total });
       cart = [];
       persist();
       sessionStorage.removeItem("pref");

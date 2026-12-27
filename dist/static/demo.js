@@ -66,7 +66,7 @@ async function api(action='',data={}){
  const tax=Math.round((subtotal-discount)*c.tax/100),total=subtotal-discount+tax
  const result={subtotal,discount,tax,total,lines,coupon}
  if(action==='calculate')return {...result,slots:slots(d.date,lead)}
- requireDemo(slots(d.date,lead).includes(d.slot),'Select a later time')
+ requireDemo(slots(d.date,lead).includes(d.slot),'Choose another pickup date')
  const {cart,mode,address,landmark,pin,fee,...fields}=d
  orders.unshift({...fields,...result,mode:'Pickup',id:ref,token,created:day(0),status:states[0],payment:'Pending'})
  commit();return {ref,token}
