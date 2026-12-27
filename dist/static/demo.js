@@ -2,7 +2,7 @@ const day=n=>new Date(Date.now()+19800000+86400000*n).toISOString().slice(0,10)
 function fresh(){
  const orders=[1,4,5,6,8,9,10,20,1,3,6,17].map((id,i)=>{
  const p=sample.products[id-1],variant=Object.keys(p.prices)[0],total=p.prices[variant],past=i>4
- return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day([0,2,5,6].includes(i)?0:past?4-i:i+1),created:day(past?4-i:0),slot:sample.config.slots[i%3],mode:i%2?'Pickup':'Delivery',payment:past||i===2?'Paid':'Pending',method:'Cash',status:past?'Collected':sample.states[i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
+ return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day([0,2,5,6].includes(i)?0:past?4-i:i+1),created:day(past?4-i:0),slot:sample.config.slots[i%3],mode:'Pickup',payment:past||i===2?'Paid':'Pending',method:'Cash',status:past?'Collected':sample.states[i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
  })
  return {...sample,orders,quotes:[{id:'SB-DESIGN-01',details:{theme:'Pastel garden with sugar flowers',needed:day(6)+'T14:00',weight:'2 kg',name:'Sample guest',phone:'Demo only'},status:'Requested',price:0}]}
 }
@@ -22,6 +22,14 @@ async function api(action='',data={}){
  const d=data instanceof FormData?Object.fromEntries(data):data
  const db=JSON.parse(localStorage.bakeryDemo||'null')||fresh()
  const {config:c,products,orders,quotes}=db
+ if ('pins' in c || 'pickup' in c) {
+  for(const key of ['pins','minimum','freeAbove','pickup','cod']) delete c[key]
+  delete c.policies.Delivery
+  delete c.faq['Is home delivery available?']
+  c.faq['Can I collect my cake?']=sample.config.faq['Can I collect my cake?']
+  for(const o of orders) if(o.id.startsWith('SB-DEMO-')) o.mode='Pickup'
+  localStorage.bakeryDemo=JSON.stringify(db)
+ }
  const states=sample.states
  if(JSON.stringify(db.states)!==JSON.stringify(states)){
   const legacy={'Awaiting Confirmation':'Order Placed','Baking in Progress':'Confirmed','Decorating':'Confirmed','Out for Delivery':'Ready for Pickup','Delivered or Collected':'Collected','Delivered':'Collected'}
@@ -48,35 +56,25 @@ async function api(action='',data={}){
  lead=Math.max(lead,p.lead);const amount=p.prices[x.variant]*x.qty;subtotal+=amount
  return {...x,name:p.name,amount}
  })
- let discount=0,fee=0,coupon=d.coupon?.trim().toUpperCase()
+ let discount=0,coupon=d.coupon?.trim().toUpperCase()
  if(coupon){
  const a=c.coupons[coupon]
  requireDemo(a?.enabled&&subtotal>=(a.min||0)&&(!a.expiry||a.expiry>=day(0))&&orders.filter(o=>o.coupon===coupon&&o.status!=='Cancelled').length<(a.limit??Infinity),'Coupon unavailable')
  const base=lines.filter(l=>!a.product||l.id===a.product).reduce((s,l)=>s+l.amount,0)
  discount=Math.min(base,a.max??base,a.fixed??Math.round(base*a.percent/100))
  }
- if(d.mode==='Delivery'){
- requireDemo(Object.hasOwn(c.pins,d.pin)&&subtotal>=c.minimum,'Try demo PIN 614616')
- fee=c.freeAbove&&subtotal>=c.freeAbove?0:c.pins[d.pin]
- }
- const tax=Math.round((subtotal-discount)*c.tax/100),total=subtotal-discount+tax+fee
- const result={subtotal,discount,fee,tax,total,lines,coupon}
+ const tax=Math.round((subtotal-discount)*c.tax/100),total=subtotal-discount+tax
+ const result={subtotal,discount,tax,total,lines,coupon}
  if(action==='calculate')return {...result,slots:slots(d.date,lead)}
  requireDemo(slots(d.date,lead).includes(d.slot),'Select a later time')
- const {cart,...fields}=d
- orders.unshift({...fields,...result,id:ref,token,created:day(0),status:states[0],payment:'Pending'})
+ const {cart,mode,address,landmark,pin,fee,...fields}=d
+ orders.unshift({...fields,...result,mode:'Pickup',id:ref,token,created:day(0),status:states[0],payment:'Pending'})
  commit();return {ref,token}
  }
  if(action==='quote'){
  const {image,...details}=d
  quotes.unshift({details,image:await photo(image),id:ref,token,status:'Requested',price:0})
  commit();return {ref,token}
- }
- if(action==='mark-paid'){
-  const order=orders.find(x=>x.id===d.id)
-  requireDemo(order?.method==='Cash'&&['Delivery','Pickup'].includes(order.mode)&&order.payment==='Pending'&&order.status!=='Cancelled','Refresh to check the current payment status')
-  order.payment='Paid'
-  commit();return {}
  }
  if(action==='save'){
  const v=d.value

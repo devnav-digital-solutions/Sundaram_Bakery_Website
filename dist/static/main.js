@@ -62,7 +62,6 @@ const icon = (k) =>
             ta
               ? {
                   Pickup: "நேரில் பெறுதல்",
-                  Delivery: "வீட்டு விநியோகம்",
                   Cash: "ரொக்கம்",
                   Online: "இணையம்",
                   Egg: "முட்டை",
@@ -591,17 +590,7 @@ function shopping() {
           field("instructions", t("Instructions", "குறிப்புகள்"), "text", false) +
           "</div>"
         : "") +
-      select("mode", t("Fulfilment", "பெறும் முறை"), [
-        ...(C.pickup ? ["Pickup"] : []),
-        "Delivery",
-      ]) +
-      '<div id="delivery">' +
-      field("pin", "PIN") +
-      (buy
-        ? field("address", t("Address", "முகவரி")) +
-          field("landmark", t("Landmark", "அடையாளம்"), "text", false)
-        : "") +
-      "</div>" +
+      "<p><strong>" + t("Store pickup", "கடையில் நேரில் பெறுதல்") + "</strong></p>" +
       field("coupon", t("Coupon", "கூப்பன்"), "text", false) +
       (buy
         ? '<div class="form">' +
@@ -617,19 +606,14 @@ function shopping() {
   let f = $("#purchase"),
     pref = JSON.parse(sessionStorage.pref || "{}"),
     seq = 0;
-  for (let k of ["mode", "pin", "coupon", "date"])
+  for (let k of ["coupon", "date"])
     if (f.elements[k] && (pref[k] || cart.at(-1)[k]))
       f.elements[k].value = pref[k] || cart.at(-1)[k];
   async function refresh() {
-    let n = ++seq,
-      delivery = f.mode.value === "Delivery";
-    $("#delivery").hidden = !delivery;
-    $("#delivery")
-      .querySelectorAll("input")
-      .forEach((i) => (i.disabled = !delivery));
+    let n = ++seq;
     if (buy)
       f.method.innerHTML = options([
-        ...(!delivery || C.cod ? ["Cash"] : []),
+        "Cash",
         ...(D.online ? ["Online"] : []),
       ]);
     summary = null;
@@ -640,13 +624,13 @@ function shopping() {
       summary = a;
       $("#summary").innerHTML =
         '<div class="panel">' +
-        ["subtotal", "discount", "fee", "tax", "total"]
+        ["subtotal", "discount", "tax", "total"]
           .map(
             (k, i) =>
               '<div class="between">' +
               t(
-                ["Subtotal", "Discount", "Delivery", "Tax", "Total"],
-                ["தொகை", "தள்ளுபடி", "விநியோகம்", "வரி", "மொத்தம்"],
+                ["Subtotal", "Discount", "Tax", "Total"],
+                ["தொகை", "தள்ளுபடி", "வரி", "மொத்தம்"],
               )[i] +
               "<b>" +
               price(a[k]) +
@@ -665,7 +649,7 @@ function shopping() {
     }
   }
   f.oninput = (e) => {
-    if (["mode", "coupon", "pin", "date"].includes(e.target.name)) refresh();
+    if (["coupon", "date"].includes(e.target.name)) refresh();
   };
   refresh();
   f.onsubmit = async (e) => {
@@ -673,8 +657,6 @@ function shopping() {
     if (!summary) return refresh();
     const d = formData(f);
     sessionStorage.pref = JSON.stringify({
-      mode: d.mode,
-      pin: d.pin,
       coupon: d.coupon,
       date: d.date,
     });
@@ -770,7 +752,7 @@ async function show(a) {
         "<p>" +
         esc(
           [
-            o.mode,
+            o.mode === "Pickup" ? t("Store pickup", "கடையில் நேரில் பெறுதல்") : o.mode,
             o.address,
             o.date,
             o.slot,
@@ -862,11 +844,11 @@ async function dashboard() {
     searchBox.insertAdjacentHTML("beforebegin",`
       <div class="orderViews" role="group" aria-label="Order views">
         <button data-scope="all">All orders <b></b></button>
-        <button data-scope="pending">Today’s pending deliveries <b></b></button>
+        <button data-scope="pending">Today’s pending pickups <b></b></button>
         <button data-scope="completed">Today’s completed orders <b></b></button>
       </div>
       <div class="orderFilters">
-        <label>Delivery / pickup date<input type="date" id="dueDate"></label>
+        <label>Pickup date<input type="date" id="dueDate"></label>
         <label>Order status<select id="orderState"><option value="">All statuses</option>${choices(D.states)}</select></label>
         <label>Payment status<select id="payState"><option value="">All payments</option>${choices([...new Set(["Pending","Paid","Refunded",...orders.map(o=>o.payment)])])}</select></label>
         <button id="clearOrders">Clear filters</button>
@@ -874,7 +856,7 @@ async function dashboard() {
     const date=$("#dueDate"),status=$("#orderState"),payment=$("#payState");
     const views={
       all:()=>true,
-      pending:o=>o.date===today && o.mode==="Delivery" && !D.states.slice(-2).includes(o.status),
+      pending:o=>o.date===today && o.mode==="Pickup" && !D.states.slice(-2).includes(o.status),
       completed:o=>o.date===today && o.status==="Collected"
     };
     let scope=Object.hasOwn(views,params.get("scope"))?params.get("scope"):"all";
@@ -1055,7 +1037,7 @@ async function dashboard() {
     }
     if (kind === "order") {
       const editors = [...work.querySelectorAll("details")];
-      const columns = ["Order number","Customer name","Phone number","Delivery / pickup date","Payment","Order status","Action"];
+      const columns = ["Order number","Customer name","Phone number","Pickup date","Payment","Order status","Action"];
       work.innerHTML = '<div class="orderCount">'+items.length+(items.length===1?' order':' orders')+' · Scheduled dates in IST</div><div class="orderScroll"><table class="orderTable"><thead><tr>'+columns.map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody></tbody></table></div>';
       const body=work.querySelector("tbody");
       items.forEach((o,n)=>{
@@ -1070,23 +1052,7 @@ async function dashboard() {
         cell(1,esc(o.name));
         cell(2,esc(o.phone));
         cell(3,esc(new Date(o.date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}))+'<small>'+esc(o.slot)+' · '+esc(o.mode)+'</small>');
-        const paymentCell=cell(4,'<b>'+price(o.total)+'</b><small>'+esc(o.payment)+'</small>');
-        if(D.admin==="Owner" && o.method==="Cash" && ["Delivery","Pickup"].includes(o.mode) && o.payment==="Pending" && o.status!=="Cancelled"){
-          const paid=document.createElement("button");
-          paid.className="markPaid";
-          paid.textContent="Mark as Paid";
-          paid.onclick=async()=>{
-            if(!confirm("Confirm receipt of "+price(o.total)+" in cash for "+o.id+"?"))return;
-            paid.disabled=true;
-            try{
-              await api("mark-paid",{kind:"order",id:o.id,value:{}});
-              o.payment="Paid";
-              draw();
-              notice(o.id+" · Cash payment recorded");
-            }finally{paid.disabled=false}
-          };
-          paymentCell.append(paid);
-        }
+        cell(4,'<b>'+price(o.total)+'</b><small>'+esc(o.payment)+'</small>');
         const select=cell(5,'<select aria-label="Status for '+esc(o.id)+'">'+D.states.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join('')+'</select>').firstChild;
         select.value=o.status;
         const action=cell(6,'<button class="orderUpdate"></button>').firstChild;
