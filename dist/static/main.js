@@ -328,10 +328,11 @@ const faq = (obj) =>
         "<details><summary>" + esc(k) + "</summary>" + esc(v) + "</details>",
     )
     .join("");
+const isCancellation = name => /^(cancellation (and|&) refunds|ரத்து மற்றும் பணத்தைத் திரும்பப் பெறுதல்)$/i.test(name.trim());
 function footer() {
   const policies = ta && Object.keys(C.tamilPolicies).length ? C.tamilPolicies : C.policies;
-  const visiblePolicies = path === "/" ? Object.fromEntries(Object.entries(policies)
-    .filter(([name]) => !/^(privacy|terms|allergens|தனியுரிமை|விதிமுறைகள்|ஒவ்வாமை)$/i.test(name.trim()))) : policies;
+  const visiblePolicies = ["/", "/faq"].includes(path) ? Object.fromEntries(Object.entries(policies)
+    .filter(([name]) => !isCancellation(name) && (path === "/faq" || !/^(privacy|terms|allergens|தனியுரிமை|விதிமுறைகள்|ஒவ்வாமை)$/i.test(name.trim())))) : policies;
   $("footer").innerHTML =
     '<div id="contact"><h3>' + esc(storeName()) + '</h3>' +
     esc(C.contact).replaceAll("\n","<br>") +
@@ -519,9 +520,13 @@ function landing() {
 function faqPage() {
   document.title = "FAQ · " + storeName();
   const questions = ta && Object.keys(C.tamilFAQ).length ? C.tamilFAQ : C.faq;
+  const cancellation = Object.entries(ta ? C.tamilPolicies : {}).find(([k]) => isCancellation(k))
+    || Object.entries(C.policies).find(([k]) => isCancellation(k));
+  const entries = {...questions};
+  if (cancellation && !Object.keys(entries).some(isCancellation)) entries[cancellation[0]] = cancellation[1];
   main.innerHTML = wrap('<section class="faqPage"><h1>' +
     t("Frequently Asked Questions", "அடிக்கடி கேட்கப்படும் கேள்விகள்") +
-    "</h1>" + faq(questions) + "</section>");
+    "</h1>" + faq(entries) + "</section>");
 }
 function catalog() {
   main.innerHTML = wrap(
