@@ -384,7 +384,7 @@ function cards(a) {
       .map(
         (p) =>
           '<article class="card">' +
-          link(slug(p), img(p.images[0], p.name)) +
+          link(slug(p), img(p.images[0], p.name) + (p.available ? "" : '<span class="soldBadge">' + t("Sold out","விற்றுத் தீர்ந்தது") + "</span>"), "cakeImage") +
           '<div class="pad"><h3>' +
           esc(ta ? p.tamilName || p.name : p.name) +
           "</h3>" +
@@ -407,7 +407,7 @@ function cards(a) {
           price(start(p)) +
           '</strong><p class="row">' +
           link(slug(p), t("View Details", "விவரங்கள்"), "outline") +
-          link(slug(p) + "#options", t("Customize", "வடிவமை"), "btn") +
+          (p.available ? link(slug(p) + "#options", t("Customize", "வடிவமை"), "btn") : "") +
           "</p></div></article>",
       )
       .join("") +
@@ -789,49 +789,83 @@ function saved(a) {
   location.href = "/track";
 }
 function dream() {
-  main.innerHTML = wrap(
-    "<h2>" +
-      t("Design Your Dream Cake", "உங்கள் கனவு கேக்கை வடிவமைக்கவும்") +
-      '</h2><p>Demo request · No payment until approval</p><form class="panel form">' +
-      namePhone +
-      [
-        "Occasion",
-        "Flavour",
-        "Weight",
-        "Shape",
-        "Colour",
-        "Message",
-        "Budget",
-      ]
-        .map((l, i) =>
-          field(
-            l.toLowerCase(),
-            t(
-              l,
-              [
-                "நிகழ்ச்சி",
-                "சுவை",
-                "எடை",
-                "வடிவம்",
-                "நிறம்",
-                "செய்தி",
-                "பட்ஜெட்",
-              ][i],
-            ),
-            l === "Budget" ? "number" : "text",
-            !["Message", "Budget"].includes(l),
-          ),
-        )
-        .join("") +
-      select("egg", t("Preference", "வகை"), ["Egg", "Eggless"]) +
-      field("needed", t("Pickup date", "பெறும் தேதி"), "date") +
-      field("image", t("Reference photo", "படம்"), "file", false) +
-      submit(t("Request quote", "விலை கேட்க")) +
-      "</form>",
-  );
-  $("main form").onsubmit = async (e) => {
+  const choice = (key,label,values) => `<div><label>${label}
+    <select required name="${key}"><option value="">${t("Choose…","தேர்வு செய்க")}</option>
+    ${values.map(([en,taLabel])=>'<option value="'+esc(en)+'">'+esc(t(en,taLabel))+'</option>').join("")}
+    <option value="other">${t("Other","மற்றவை")}</option></select></label>
+    <input hidden disabled required pattern=".*\\S.*" aria-label="${label}" placeholder="${t("Please specify","விவரிக்கவும்")}"></div>`;
+  main.innerHTML=wrap(`<div class="dream">
+    <h2>${t("Design your dream cake","உங்கள் கனவு கேக்கை வடிவமைக்கவும்")}</h2>
+    <p>${t("Share your ideas for a pickup quote. No payment is due now.","உங்கள் விருப்பங்களைத் தெரிவிக்கவும். இப்போது பணம் செலுத்த வேண்டாம்.")}</p>
+    <form><section><h3>${t("Cake details","கேக் விவரங்கள்")}</h3><div class="dreamGrid">
+    ${choice("occasion",t("Occasion","நிகழ்ச்சி"),[["Birthday","பிறந்தநாள்"],["Anniversary","திருமண நாள்"],["Wedding","திருமணம்"],["Engagement","நிச்சயதார்த்தம்"],["Baby shower","வளைகாப்பு"],["Graduation","பட்டமளிப்பு"]])}
+    ${choice("flavour",t("Flavour","சுவை"),[["Chocolate","சாக்லேட்"],["Vanilla","வெண்ணிலா"],["Black Forest","பிளாக் ஃபாரஸ்ட்"],["Butterscotch","பட்டர்ஸ்காட்ச்"],["Red Velvet","ரெட் வெல்வெட்"],["Strawberry","ஸ்ட்ராபெரி"],["Pineapple","அன்னாசி"],["Mango","மாம்பழம்"],["Rasmalai","ரஸ்மலாய்"]])}
+    ${choice("weight",t("Weight","எடை"),[0.5,1,1.5,2,2.5,3,4,5].map(n=>[n+" kg",n+" கிலோ"]))}
+    ${choice("shape",t("Shape","வடிவம்"),[["Round","வட்டம்"],["Square","சதுரம்"],["Heart","இதயம்"],["Rectangle","செவ்வகம்"],["Number","எண்"],["Letter","எழுத்து"]])}
+    ${select("egg",t("Preference","வகை"),["Egg","Eggless"])}
+    ${field("colour",t("Colour","நிறம்"))}
+    </div>${field("message",t("Message on cake (optional)","கேக் செய்தி (விருப்பம்)"),"text",false)}
+    </section><section class="inspiration"><h3>${t("Reference photo","மாதிரிப் படம்")}</h3>
+    <p>${t("Optional · JPG, PNG or WebP under 4 MB","விருப்பம் · 4 MB க்குக் குறைவான JPG, PNG அல்லது WebP")}</p>
+    <label class="dreamUpload"><img hidden alt="${t("Your cake preview","கேக் முன்னோட்டம்")}">
+    <span>${t("＋ Choose photo","＋ படம் தேர்வு செய்க")}</span>
+    <input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <button type="button" hidden class="clearPhoto">${t("Remove photo","படத்தை நீக்கு")}</button>
+    <small role="status"></small></section>
+    <section class="dreamContact"><h3>${t("Contact and pickup","தொடர்பு மற்றும் பெறுதல்")}</h3>
+    <div class="dreamGrid">${namePhone}${field("needed",t("Pickup date","பெறும் தேதி"),"date")}
+    ${field("budget",t("Budget in ₹ (optional)","பட்ஜெட் ₹ (விருப்பம்)"),"number",false)}</div>
+    ${submit(t("Request quote","விலை கேட்க"))}</section></form></div>`);
+  const form=$(".dream form"), file=form.elements.image, preview=$(".dreamUpload img"),
+    clear=$(".clearPhoto"), hint=$(".dreamUpload span"), error=$(".dream small"), send=form.querySelector(".btn");
+  form.elements.needed.min=day(0);
+  form.elements.budget.min=0;
+  for(const select of form.querySelectorAll("select")){
+    const extra=select.closest("label").nextElementSibling;
+    if(!extra?.matches("input"))continue;
+    select.onchange=()=>{
+      extra.disabled=extra.hidden=select.value!=="other";
+      if(!extra.hidden)extra.focus();
+    };
+  }
+  function resetPhoto(){
+    if(preview.src)URL.revokeObjectURL(preview.src);
+    preview.removeAttribute("src");
+    clear.hidden=preview.hidden=true;
+    file.value="";
+    error.textContent="";
+    hint.textContent=t("＋ Choose photo","＋ படம் தேர்வு செய்க");
+  }
+  clear.onclick=resetPhoto;
+  file.onchange=async()=>{
+    const image=file.files[0];
+    if(!image)return;
+    if(preview.src)URL.revokeObjectURL(preview.src);
+    file.disabled=send.disabled=true;
+    clear.hidden=true;
+    try{
+      if(!["image/jpeg","image/png","image/webp"].includes(image.type)||image.size>=4000000)throw Error();
+      preview.src=URL.createObjectURL(image);
+      await preview.decode();
+      clear.hidden=preview.hidden=false;
+      hint.textContent=t("Change photo","படத்தை மாற்று");
+      error.textContent="";
+    }catch{
+      resetPhoto();
+      error.textContent=t("Choose a valid JPG, PNG or WebP under 4 MB.","4 MB க்குக் குறைவான சரியான படத்தைத் தேர்வு செய்க.");
+    }finally{file.disabled=send.disabled=false}
+  };
+  form.onsubmit=async e=>{
     e.preventDefault();
-    saved(await api("quote", new FormData(e.target)));
+    if(send.disabled)return;
+    const data=new FormData(form);
+    for(const select of form.querySelectorAll("select")){
+      if(select.value==="other")data.set(select.name,select.closest("label").nextElementSibling.value.trim());
+    }
+    send.disabled=true;
+    try{saved(await api("quote",data))}
+    catch(err){notice(err.name==="QuotaExceededError"?"Storage full. Try a smaller photo.":err.message)}
+    finally{send.disabled=false}
   };
 }
 async function confirmation() {
