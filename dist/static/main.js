@@ -246,13 +246,9 @@ const stateLabel = (s) =>
   ta
     ? [
         "ஆர்டர் பெறப்பட்டது",
-        "உறுதிப்படுத்த காத்திருக்கிறது",
         "உறுதியானது",
-        "தயாராகிறது",
-        "அலங்காரம்",
         "பெறத் தயார்",
-        "வழியில் உள்ளது",
-        "வழங்கப்பட்டது",
+        "பெற்றுக்கொள்ளப்பட்டது",
         "ரத்து செய்யப்பட்டது",
       ][D.states.indexOf(s)] || s
     : s;
@@ -835,12 +831,13 @@ async function dashboard() {
     return;
   }
   admin = await api("dashboard", {});
-  const views = D.admin === "Staff" ? ["Orders"] : ["Orders", "Products", "Settings"];
+  const views = ["Orders", "Custom Cake Requests"];
+  if (D.admin !== "Staff") views.push("Products", "Settings");
   const requested = params.get("view");
   const section = views.includes(requested) ? requested : "Orders";
   main.innerHTML = wrap(
     '<div class="admin"><aside>' +
-      views.map((v) => link("/admin?view=" + v, v, section===v?"active":"")).join("") +
+      views.map((v) => link("/admin?view=" + encodeURIComponent(v), v, section===v?"active":"")).join("") +
       btn("logout", "Reset demo") +
       '</aside><div><div class="adminHeading"><h2>' +
       esc(section) +
@@ -857,6 +854,7 @@ async function dashboard() {
   const searchBox=$("#find");
   if(section==="Orders") searchBox.value=params.get("q")||"";
   searchBox.hidden=section==="Settings";
+  if(section==="Custom Cake Requests") searchBox.placeholder="Search requests by name, phone, theme or reference";
   if(section==="Products") searchBox.placeholder="Search cakes";
   searchBox.setAttribute("aria-label",searchBox.placeholder);
   if(section==="Orders"){
@@ -877,7 +875,7 @@ async function dashboard() {
     const views={
       all:()=>true,
       pending:o=>o.date===today && o.mode==="Delivery" && !D.states.slice(-2).includes(o.status),
-      completed:o=>o.date===today && o.status===D.states[7]
+      completed:o=>o.date===today && o.status==="Collected"
     };
     let scope=Object.hasOwn(views,params.get("scope"))?params.get("scope"):"all";
     date.value=scope==="all"?params.get("date")||"":today;
@@ -913,15 +911,17 @@ async function dashboard() {
       a = orders.filter(matches);
     if(section==="Orders") a=admin.visibleOrders=admin.filterOrders(a);
     let kind =
-        { Products: "product", Settings: "config" }[section] ||
+        { Products: "product", Settings: "config", "Custom Cake Requests": "quote" }[section] ||
         "order",
       items =
         kind === "config"
           ? [admin.config]
           : kind === "product"
             ? admin.products.filter(matches)
+            : kind === "quote"
+              ? admin.quotes.filter(matches)
               : a.sort((x, y) =>
-                  Number(D.states.slice(7).includes(x.status)) - Number(D.states.slice(7).includes(y.status)) ||
+                  Number(D.states.slice(-2).includes(x.status)) - Number(D.states.slice(-2).includes(y.status)) ||
                   (x.date + x.slot).localeCompare(y.date + y.slot),
                 );
     if (kind === "product")
@@ -943,7 +943,7 @@ async function dashboard() {
                   status: o.status,
                   notes: o.notes || "",
                   published: !!o.published,
-                  ...(D.admin==="Owner" && o.method==="Cash" && o.status!==D.states[8] ? {payment:o.payment}:{}),
+                  ...(D.admin==="Owner" && o.method==="Cash" && o.status!=="Cancelled" ? {payment:o.payment}:{}),
                 }
               : kind === "quote"
                 ? {
@@ -1060,8 +1060,6 @@ async function dashboard() {
       const body=work.querySelector("tbody");
       items.forEach((o,n)=>{
         const row=body.insertRow();
-        const completed=o.mode==="Pickup"?"Collected":"Delivered";
-        const label=s=>s===D.states[7]?completed:s;
         const cell=(i,html)=>{
           const td=row.insertCell();
           td.dataset.label=columns[i];
@@ -1073,7 +1071,7 @@ async function dashboard() {
         cell(2,esc(o.phone));
         cell(3,esc(new Date(o.date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}))+'<small>'+esc(o.slot)+' · '+esc(o.mode)+'</small>');
         const paymentCell=cell(4,'<b>'+price(o.total)+'</b><small>'+esc(o.payment)+'</small>');
-        if(D.admin==="Owner" && o.method==="Cash" && ["Delivery","Pickup"].includes(o.mode) && o.payment==="Pending" && o.status!==D.states[8]){
+        if(D.admin==="Owner" && o.method==="Cash" && ["Delivery","Pickup"].includes(o.mode) && o.payment==="Pending" && o.status!=="Cancelled"){
           const paid=document.createElement("button");
           paid.className="markPaid";
           paid.textContent="Mark as Paid";
@@ -1089,7 +1087,7 @@ async function dashboard() {
           };
           paymentCell.append(paid);
         }
-        const select=cell(5,'<select aria-label="Status for '+esc(o.id)+'">'+D.states.map(s=>'<option value="'+esc(s)+'">'+esc(label(s))+'</option>').join('')+'</select>').firstChild;
+        const select=cell(5,'<select aria-label="Status for '+esc(o.id)+'">'+D.states.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join('')+'</select>').firstChild;
         select.value=o.status;
         const action=cell(6,'<button class="orderUpdate"></button>').firstChild;
         const detail=body.insertRow();
@@ -1099,14 +1097,14 @@ async function dashboard() {
         toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));editor.open=true};
         function refreshAction(){
           const changed=select.value!==o.status;
-          action.disabled=!changed&&D.states.slice(7).includes(o.status);
-          action.textContent=changed?'Save status':action.disabled?label(o.status):'Mark '+completed.toLowerCase();
-          row.classList.toggle('finished',o.status===D.states[7]);
+          action.disabled=!changed&&D.states.slice(-2).includes(o.status);
+          action.textContent=changed?'Save status':action.disabled?o.status:'Mark collected';
+          row.classList.toggle('finished',o.status==="Collected");
         }
         refreshAction();
         select.onchange=refreshAction;
         action.onclick=async()=>{
-          const status=select.value!==o.status?select.value:D.states[7];
+          const status=select.value!==o.status?select.value:"Collected";
           action.disabled=select.disabled=true;
           try{
             await api("save",{kind:"order",id:o.id,value:{status}});
@@ -1117,18 +1115,13 @@ async function dashboard() {
             const pre=editor.querySelector('pre');
             if(pre)pre.textContent=JSON.stringify({...o,digest:undefined,token:undefined},null,2);
             draw();
-            notice(o.id+" · "+label(status));
+            notice(o.id+" · "+status);
           }finally{select.disabled=false;refreshAction()}
         };
       });
       if(!items.length)work.innerHTML='<p class="panel">No matching orders. Try clearing the filters.</p>';
-      const requests = admin.quotes.filter(matches);
-      if (requests.length) {
-        work.insertAdjacentHTML("beforeend",
-          '<details><summary>Custom cake requests (' + requests.length + ')</summary>' +
-          renderEditors("quote", requests) + '</details>');
-      }
     }
+    if(kind==="quote" && !items.length) work.innerHTML='<p class="panel">No matching custom cake requests.</p>';
     if(section==="Settings"){
       work.insertAdjacentHTML("afterbegin",'<div class="panel"><h3>Homepage logo</h3>Choose a PNG or JPEG to display unchanged in this browser. <input id="originalLogo" type="file" accept="image/png,image/jpeg"></div>');
       $("#originalLogo").onchange=async e=>{

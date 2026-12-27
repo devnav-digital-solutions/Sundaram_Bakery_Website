@@ -2,7 +2,7 @@ const day=n=>new Date(Date.now()+19800000+86400000*n).toISOString().slice(0,10)
 function fresh(){
  const orders=[1,4,5,6,8,9,10,20,1,3,6,17].map((id,i)=>{
  const p=sample.products[id-1],variant=Object.keys(p.prices)[0],total=p.prices[variant],past=i>4
- return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day([0,2,5,6].includes(i)?0:past?4-i:i+1),created:day(past?4-i:0),slot:sample.config.slots[i%3],mode:i%2?'Pickup':'Delivery',payment:past||i===2?'Paid':'Pending',method:'Cash',status:sample.states[past?7:i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
+ return {id:'SB-DEMO-'+(120-i),name:'Demo guest '+(i+1),phone:'Sample '+(i+1),date:day([0,2,5,6].includes(i)?0:past?4-i:i+1),created:day(past?4-i:0),slot:sample.config.slots[i%3],mode:i%2?'Pickup':'Delivery',payment:past||i===2?'Paid':'Pending',method:'Cash',status:past?'Collected':sample.states[i],total,lines:[{id:p.id,name:p.name,qty:1,variant,shape:p.shapes[0],amount:total}]}
  })
  return {...sample,orders,quotes:[{id:'SB-DESIGN-01',details:{theme:'Pastel garden with sugar flowers',needed:day(6)+'T14:00',weight:'2 kg',name:'Sample guest',phone:'Demo only'},status:'Requested',price:0}]}
 }
@@ -20,17 +20,25 @@ async function api(action='',data={}){
  return
  }
  const d=data instanceof FormData?Object.fromEntries(data):data
- const db=JSON.parse(localStorage.bakeryDemo||'null')||fresh(),{config:c,products,orders,quotes,states}=db
+ const db=JSON.parse(localStorage.bakeryDemo||'null')||fresh()
+ const {config:c,products,orders,quotes}=db
+ const states=sample.states
+ if(JSON.stringify(db.states)!==JSON.stringify(states)){
+  const legacy={'Awaiting Confirmation':'Order Placed','Baking in Progress':'Confirmed','Decorating':'Confirmed','Out for Delivery':'Ready for Pickup','Delivered or Collected':'Collected','Delivered':'Collected'}
+  for(const order of orders) order.status=legacy[order.status]||order.status
+  db.states=states
+  localStorage.bakeryDemo=JSON.stringify(db)
+ }
  const commit=()=>localStorage.bakeryDemo=JSON.stringify(db)
  if(!localStorage.bakeryDemo)commit()
  if(!action){
  const popular={}
- for(const o of orders.filter(x=>x.status===states[7]))for(const l of o.lines)popular[l.id]=(popular[l.id]||0)+l.qty
+ for(const o of orders.filter(x=>x.status==='Collected'))for(const l of o.lines)popular[l.id]=(popular[l.id]||0)+l.qty
  return {...db,products:products.filter(p=>!p.archived),admin:'Owner',online:false,popular,reviews:orders.filter(o=>o.published&&o.review).map(o=>o.review)}
  }
  if(action==='dashboard')return db
  if(action==='upload')return {url:await photo(d.image)}
- const slots=(date,h)=>c.holidays.includes(date)||date===day(0)&&new Date(Date.now()+19800000).toISOString().slice(11,16)>=c.cutoff?[]:c.slots.filter(s=>Date.parse(date+'T'+s+':00+05:30')>=Date.now()+h*36e5&&orders.filter(o=>o.date===date&&o.slot===s&&o.status!==states[8]).length<c.capacity)
+ const slots=(date,h)=>c.holidays.includes(date)||date===day(0)&&new Date(Date.now()+19800000).toISOString().slice(11,16)>=c.cutoff?[]:c.slots.filter(s=>Date.parse(date+'T'+s+':00+05:30')>=Date.now()+h*36e5&&orders.filter(o=>o.date===date&&o.slot===s&&o.status!=='Cancelled').length<c.capacity)
  const ref='SB-'+crypto.randomUUID().slice(0,8).toUpperCase(),token=crypto.randomUUID().slice(0,12)
  if(action==='order'||action==='calculate'){
  let lead=0,subtotal=0
@@ -43,7 +51,7 @@ async function api(action='',data={}){
  let discount=0,fee=0,coupon=d.coupon?.trim().toUpperCase()
  if(coupon){
  const a=c.coupons[coupon]
- requireDemo(a?.enabled&&subtotal>=(a.min||0)&&(!a.expiry||a.expiry>=day(0))&&orders.filter(o=>o.coupon===coupon&&o.status!==states[8]).length<(a.limit??Infinity),'Coupon unavailable')
+ requireDemo(a?.enabled&&subtotal>=(a.min||0)&&(!a.expiry||a.expiry>=day(0))&&orders.filter(o=>o.coupon===coupon&&o.status!=='Cancelled').length<(a.limit??Infinity),'Coupon unavailable')
  const base=lines.filter(l=>!a.product||l.id===a.product).reduce((s,l)=>s+l.amount,0)
  discount=Math.min(base,a.max??base,a.fixed??Math.round(base*a.percent/100))
  }
@@ -66,7 +74,7 @@ async function api(action='',data={}){
  }
  if(action==='mark-paid'){
   const order=orders.find(x=>x.id===d.id)
-  requireDemo(order?.method==='Cash'&&['Delivery','Pickup'].includes(order.mode)&&order.payment==='Pending'&&order.status!==states[8],'Refresh to check the current payment status')
+  requireDemo(order?.method==='Cash'&&['Delivery','Pickup'].includes(order.mode)&&order.payment==='Pending'&&order.status!=='Cancelled','Refresh to check the current payment status')
   order.payment='Paid'
   commit();return {}
  }
@@ -77,13 +85,16 @@ async function api(action='',data={}){
  requireDemo(v.images.length&&v.shapes.length&&Object.values(v.prices).length&&Object.values(v.prices).every(n=>n>0),'Check variants and photos')
  let p=products.find(p=>p.id===d.id);if(p)Object.assign(p,v);else products.push(v)
  }
- if(d.kind==='order')Object.assign(orders.find(x=>x.id===d.id),v)
+ if(d.kind==='order'){
+ requireDemo(!('status' in v)||states.includes(v.status),'Choose a valid order status')
+ Object.assign(orders.find(x=>x.id===d.id),v)
+ }
  if(d.kind==='quote'){
  let q=quotes.find(x=>x.id===d.id)
  requireDemo(q.status!=='Converted'&&v.price>0,'Check quote status and amount')
  if(q.status==='Accepted'){
  requireDemo(slots(v.date,0).includes(v.slot),'Choose a future time')
- orders.unshift({id:q.id,token:q.token,name:q.details.name,phone:q.details.phone,date:v.date,slot:v.slot,status:states[2],created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,lines:[{id:'Custom',name:q.details.theme,qty:1,amount:q.price}]})
+ orders.unshift({id:q.id,token:q.token,name:q.details.name,phone:q.details.phone,date:v.date,slot:v.slot,status:'Confirmed',created:day(0),mode:'Pickup',method:'Cash',payment:'Pending',total:q.price,lines:[{id:'Custom',name:q.details.theme,qty:1,amount:q.price}]})
  q.status='Converted'
  }else Object.assign(q,v,{status:'Quoted'})
  }
@@ -92,6 +103,6 @@ async function api(action='',data={}){
  const item=[...orders,...quotes].find(o=>o.id===d.ref&&o.token&&o.token===d.token)
  requireDemo(item,'Use a reference and key from this browser')
  if(action==='accept'&&item.status==='Quoted')item.status='Accepted'
- if(action==='review'&&item.status===states[7])item.review=d.review
+ if(action==='review'&&item.status==='Collected')item.review=d.review
  commit();return item
 }
