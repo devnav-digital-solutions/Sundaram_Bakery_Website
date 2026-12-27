@@ -1372,10 +1372,10 @@ async function dashboard() {
       matches = (o) => JSON.stringify(o).toLowerCase().includes(term),
       a = orders.filter(matches);
     if(section==="Orders") a=admin.visibleOrders=admin.filterOrders(a);
-    const kind = "order", items = a.sort((x,y) =>
-                  Number(D.states.slice(-2).includes(x.status)) - Number(D.states.slice(-2).includes(y.status)) ||
-                  x.date.localeCompare(y.date),
-                );
+    const kind = "order", items = a.sort((x, y) =>
+      D.states.indexOf(x.status) - D.states.indexOf(y.status) ||
+      x.date.localeCompare(y.date)
+    );
     work.innerHTML = renderEditors(kind, items);
     function renderEditors(kind, items) {
       return items
