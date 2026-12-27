@@ -835,18 +835,9 @@ async function dashboard() {
     return;
   }
   admin = await api("dashboard", {});
-  let section = params.get("view") || "Overview",
-    views = [
-      "Overview",
-      "Orders",
-      "Products",
-      "Settings",
-    ];
-  if (!views.includes(section)) section="Overview";
-  if (D.admin === "Staff") {
-    views = views.slice(0, 2);
-    if (!views.includes(section)) section = "Overview";
-  }
+  const views = D.admin === "Staff" ? ["Orders"] : ["Orders", "Products", "Settings"];
+  const requested = params.get("view");
+  const section = views.includes(requested) ? requested : "Orders";
   main.innerHTML = wrap(
     '<div class="admin"><aside>' +
       views.map((v) => link("/admin?view=" + v, v, section===v?"active":"")).join("") +
@@ -866,7 +857,7 @@ async function dashboard() {
   const searchBox=$("#find");
   if(section==="Orders") searchBox.value=params.get("q")||"";
   searchBox.hidden=section==="Settings";
-  searchBox.placeholder=({Products:"Search cakes",Overview:"Filter by date, status or customer"})[section]||searchBox.placeholder;
+  if(section==="Products") searchBox.placeholder="Search cakes";
   searchBox.setAttribute("aria-label",searchBox.placeholder);
   if(section==="Orders"){
     const choices=values=>values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
@@ -921,86 +912,14 @@ async function dashboard() {
       matches = (o) => JSON.stringify(o).toLowerCase().includes(term),
       a = orders.filter(matches);
     if(section==="Orders") a=admin.visibleOrders=admin.filterOrders(a);
-    if (section === "Overview") {
-      let paid = a.filter((x) => x.payment === "Paid"),
-        sum = (x) => price(x.reduce((s, o) => s + o.total, 0));
-      work.innerHTML =
-        '<div class="stats">'+[
-          ["Today's orders",a.filter(o=>o.created.startsWith(today)).length],
-          ["Paid on today's orders",sum(paid.filter(o=>o.created.startsWith(today)))],
-          ["Pending payments",a.filter(o=>o.payment==="Pending"&&o.status!==D.states[8]).length],
-          ["Upcoming",a.filter(o=>o.date>=today&&!D.states.slice(-2).includes(o.status)).length]
-        ].map(([label,val])=>'<div><small>'+label+'</small><b>'+val+'</b></div>').join('')+'</div><h3>Order status</h3>'+
-        D.states
-          .map(
-            (s) =>
-              "<p>" +
-              s +
-              ' <meter max="' +
-              (a.length || 1) +
-              '" value="' +
-              a.filter((o) => o.status === s).length +
-              '"></meter> ' +
-              a.filter((o) => o.status === s).length +
-              "</p>",
-          )
-          .join("") +
-        "<h3>Paid sales</h3>" +
-        ["date", "mode", "method"]
-          .map((k) =>
-            [...new Set(paid.map((o) => o[k]))]
-              .map((v) => esc(v) + " · " + sum(paid.filter((o) => o[k] === v)))
-              .join("<br>"),
-          )
-          .join("<br>") +
-        ["Weekly", "Monthly"]
-          .map((period) => {
-            let totals = {};
-            for (let o of paid) {
-              let day = new Date(o.date + "T00:00:00Z");
-              day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
-              let k =
-                period === "Monthly"
-                  ? o.date.slice(0, 7)
-                  : day.toISOString().slice(0, 10);
-              totals[k] = (totals[k] || 0) + o.total;
-            }
-            return (
-              "<h3>" +
-              period +
-              "</h3>" +
-              Object.keys(totals)
-                .sort()
-                .map(
-                  (k) =>
-                    "<p>" +
-                    esc(k) +
-                    ' <meter max="' +
-                    Math.max(...Object.values(totals)) +
-                    '" value="' +
-                    totals[k] +
-                    '"></meter> ' +
-                    price(totals[k]) +
-                    "</p>",
-                )
-                .join("")
-            );
-          })
-          .join("") +
-        "<h3>Completed cake counts</h3>" +
-        (Object.entries(D.popular).sort((x,y)=>y[1]-x[1]).map(([id,count])=>'<p>'+esc(P.find(p=>p.id===id)?.name||id)+'<b>'+count+'</b></p>').join('')||'<p>No completed orders yet.</p>');
-    }
-    const overview=section==="Overview"?work.innerHTML:"";
     let kind =
-        { Products: "product", Settings: "config", Overview: "quote" }[section] ||
+        { Products: "product", Settings: "config" }[section] ||
         "order",
       items =
         kind === "config"
           ? [admin.config]
           : kind === "product"
             ? admin.products.filter(matches)
-            : kind === "quote"
-              ? admin.quotes.filter(matches)
               : a.sort((x, y) =>
                   Number(D.states.slice(7).includes(x.status)) - Number(D.states.slice(7).includes(y.status)) ||
                   (x.date + x.slot).localeCompare(y.date + y.slot),
@@ -1014,7 +933,9 @@ async function dashboard() {
       (["config", "product"].includes(kind)
         ? '<p>Upload an image and paste the returned path into the appropriate image field.</p><input id="upload" type="file"><output></output>'
         : "") +
-      items
+      renderEditors(kind, items);
+    function renderEditors(kind, items) {
+      return items
         .map((o) => {
           let edit =
             kind === "order"
@@ -1131,9 +1052,6 @@ async function dashboard() {
           );
         })
         .join("");
-    if(kind==="quote"){
-      work.innerHTML=overview+(items.length?'<details><summary>Custom cake requests ('+items.length+')</summary>'+work.innerHTML+'</details>':'');
-      return;
     }
     if (kind === "order") {
       const editors = [...work.querySelectorAll("details")];
@@ -1204,6 +1122,12 @@ async function dashboard() {
         };
       });
       if(!items.length)work.innerHTML='<p class="panel">No matching orders. Try clearing the filters.</p>';
+      const requests = admin.quotes.filter(matches);
+      if (requests.length) {
+        work.insertAdjacentHTML("beforeend",
+          '<details><summary>Custom cake requests (' + requests.length + ')</summary>' +
+          renderEditors("quote", requests) + '</details>');
+      }
     }
     if(section==="Settings"){
       work.insertAdjacentHTML("afterbegin",'<div class="panel"><h3>Homepage logo</h3>Choose a PNG or JPEG to display unchanged in this browser. <input id="originalLogo" type="file" accept="image/png,image/jpeg"></div>');
