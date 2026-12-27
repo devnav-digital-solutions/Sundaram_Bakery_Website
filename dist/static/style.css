@@ -671,7 +671,6 @@ section,
 .orderTable tr:last-child td{border:0}
 .orderTable small{white-space:nowrap}
 .orderTable select{width:165px;padding:9px;font-size:13px}
-.orderTable .finished select{color:#1f603e;background:#edf8ef;border-color:#bbd8c3}
 .orderRef{color:var(--rose);font-weight:600;text-decoration:underline;white-space:nowrap}
 .orderUpdate{color:white;background:var(--rose);border-radius:25px;font-weight:500;padding:9px 13px;white-space:nowrap}
 .orderUpdate:hover{color:white;background:var(--brown)}
@@ -885,3 +884,28 @@ body:has(.cakeDialog[open]){overflow:hidden}
 .stockSwitch[aria-checked=true]:before{background:radial-gradient(circle at 28px center,white 8px,transparent 9px),#24734e}
 .stockSwitch:disabled{opacity:.6}
 @media(max-width:900px){.cakeRow{grid-template-columns:60px minmax(0,1fr) auto;gap:8px}.cakeRow>div:nth-child(4){grid-column:1/3}.cakeRow .editCake{justify-self:end}}
+
+/* Keep the selected status readable in the order list and expanded editor. */
+.orderTable :is(select[aria-label^="Status for "], [data-key="status"] select) {
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+  padding-inline: 12px 4px;
+  max-width: 100%;
+}
+.admin select:has(option[value="Order Placed"]:checked) {
+  color: #794000; background: #fff0c2; border-color: #eab849;
+}
+.admin select:has(option[value="Confirmed"]:checked) {
+  color: #15498b; background: #e1efff; border-color: #91b9ee;
+}
+.admin select:has(option[value="Ready for Pickup"]:checked) {
+  color: #642c91; background: #f1e5ff; border-color: #c6a1e7;
+}
+.admin select:has(option[value="Collected"]:checked) {
+  color: #155839; background: #dcf6e6; border-color: #86c9a2;
+}
+.admin select:has(option[value="Cancelled"]:checked) {
+  color: #942132; background: #ffe4e6; border-color: #ed9ca6;
+}
+.admin select option {color:#49271b;background:white}

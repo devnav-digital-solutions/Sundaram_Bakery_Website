@@ -1422,7 +1422,7 @@ async function dashboard() {
                     choices
                       .map(
                         (x) =>
-                          "<option " +
+                          '<option value="' + esc(x) + '" ' +
                           (String(v) === x ? "selected" : "") +
                           ">" +
                           esc(x) +
