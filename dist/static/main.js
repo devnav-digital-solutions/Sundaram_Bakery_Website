@@ -1271,6 +1271,28 @@ function requestManager(work,searchBox){
   draw();
 }
 
+function confirmCollection(order) {
+  return new Promise(resolve => {
+    const box = document.createElement("dialog");
+    box.className = "collectionConfirm";
+    box.setAttribute("aria-labelledby", "collectionTitle");
+    box.innerHTML = `<form method="dialog">
+      <h3 id="collectionTitle">Confirm payment and pickup</h3>
+      <p><strong>${esc(order.id)}</strong> · ${esc(order.name)}</p>
+      <p>Have you received <strong>${price(order.total)}</strong> and handed over the order?</p>
+      <div class="row">
+        <button type="submit" value="cancel" autofocus>Cancel</button>
+        <button type="submit" value="confirm" class="btn">Confirm Paid &amp; Collected</button>
+      </div>
+    </form>`;
+    box.onclose = () => {
+      box.remove();
+      resolve(box.returnValue === "confirm");
+    };
+    document.body.append(box);
+    box.showModal();
+  });
+}
 async function dashboard() {
   if (!D.admin) {
     main.innerHTML = wrap(
@@ -1432,6 +1454,12 @@ async function dashboard() {
         select.onchange=refreshAction;
         action.onclick=async()=>{
           const status=select.value!==o.status?select.value:"Collected";
+          if(status==="Collected" && !(await confirmCollection(o))){
+            select.value=o.status;
+            refreshAction();
+            return;
+          }
+          if(!row.isConnected)return;
           action.disabled=select.disabled=true;
           try{
             const updated=await api("save",{kind:"order",id:o.id,value:{status}});
