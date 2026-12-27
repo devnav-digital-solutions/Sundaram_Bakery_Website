@@ -744,3 +744,49 @@ section,
 .historyRow{display:flex;justify-content:space-between;gap:12px;margin-top:9px}
 .historyRow b{text-align:right}
 @media(max-width:520px){.historyState{float:none;display:table;margin-bottom:8px}.history{font-size:14px}}
+.cakeCount{font-size:14px;margin:6px 0 15px}
+.cakeRow{display:grid;grid-template-columns:76px 1fr 85px 100px auto;align-items:center;gap:16px;border-bottom:1px solid #eadbd0;padding:14px 0}
+.cakeRow img{width:76px;height:76px;object-fit:cover;border-radius:14px}
+.cakeRow small,.cakeDialog small{display:block;font-size:13px;color:#755749;margin-top:4px}
+.cakeRow strong{font-size:18px;overflow-wrap:anywhere}
+.cakeRow button,.addSize,.cancelCake{font-weight:600;border-radius:24px;background:#f6e9db;color:#572b19;padding:10px 20px}
+.stock{font-size:13px;background:#fae7e4;color:#8a382a;border-radius:15px;padding:5px 10px;justify-self:start}
+.inStock{color:#205c43;background:#e3f4e9}
+.cakeDialog{padding:0;width:min(730px,96vw);max-height:92dvh;background:#fffdfa;overscroll-behavior:contain}
+.cakeDialog form{display:block;margin:0}
+.cakeHead,.cakeFoot{display:flex;align-items:center;gap:12px;padding:14px 24px;background:white;position:sticky;z-index:2}
+.cakeHead{top:0;border-bottom:1px solid #eadbd0;justify-content:space-between}
+.cakeHead h2{margin:0;font-size:28px}
+.cakeHead button,.cakeSize button{font-size:24px;padding:4px 12px}
+.cakeFoot{bottom:0;justify-content:flex-end;border-top:1px solid #eadbd0;flex-wrap:wrap}
+.cakeFoot span{color:#942b24;flex:1;font-size:14px}
+.cakeFields{padding:4px 24px 24px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.cakeFields h3{margin:14px 0 0;font-size:21px}
+.cakeFields label,.cakeFields summary{font-size:14px;font-weight:600}
+.cakeFields input,.cakeFields select,.cakeFields textarea{width:100%;min-width:0;font-weight:400;font-size:16px;margin-top:5px;padding:10px}
+.cakeFields textarea{min-height:72px}
+.cakePair,.cakeSize{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cakeSize{grid-template-columns:repeat(3,minmax(0,1fr)) 32px;align-items:end;margin-bottom:10px}
+.cakeChecks,.cakePhotos{display:flex;flex-wrap:wrap;gap:12px}
+.cakeChecks label{display:flex;align-items:center;gap:7px;padding:8px;background:#fbf0e5;border-radius:9px}
+.cakeChecks input{width:18px;height:18px;margin:0;accent-color:#753921}
+.cakePhotos>div{position:relative;text-align:center}
+.cakePhotos img{display:block;width:120px;height:110px;object-fit:cover;border-radius:12px}
+.removePhoto{position:absolute;top:5px;right:5px;background:#fff;border-radius:50%;height:30px;width:30px;font-size:20px}
+.coverPhoto{font-size:13px;text-decoration:underline}
+.pickPhoto{display:block;position:relative;cursor:pointer;text-align:center;border:2px dashed #bf9477;padding:22px;background:#fff4e6;border-radius:14px}
+.pickPhoto input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.pickPhoto:focus-within{outline:2px solid brown}
+body:has(.cakeDialog[open]){overflow:hidden}
+@media(max-width:800px){
+.cakeRow{grid-template-columns:60px 1fr auto;gap:8px}
+.cakeRow img{width:60px;height:60px}
+.cakeRow .stock{grid-column:2}
+.cakeRow button{padding:7px 14px}
+.cakePair{grid-template-columns:1fr}
+.cakeFields,.cakeHead,.cakeFoot{padding:12px}
+.cakeSize{gap:5px;grid-template-columns:1fr 1.15fr 1fr 25px}
+.cakeSize label{font-size:12px;min-width:0}
+.cakeSize input,.cakeSize select,.cakeSize button{padding:8px 3px}
+.cakeFoot span:not(:empty){flex-basis:100%}
+}

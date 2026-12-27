@@ -356,8 +356,10 @@ const stateLabel = (s) =>
         "ரத்து செய்யப்பட்டது",
       ][D.states.indexOf(s)] || s
     : s;
-const slug = (p) =>
-    "/cake/" + p.id + "-" + p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+const originalPaths = new Map(sample.products.map(p => [
+  p.id, "/cake/" + p.id + "-" + p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+]));
+const slug = (p) => originalPaths.get(p.id) || "/cakes?cake=" + encodeURIComponent(p.id),
   start = (p) => Math.min(...Object.values(p.prices));
 function cards(a) {
   return (
@@ -514,11 +516,8 @@ function catalog() {
       ]) +
       select("weight", "", [
         "Weight",
-        "0.5 kg",
-        "1 kg",
-        "1.5 kg",
-        "2 kg",
-        "3 kg",
+        ...Array.from(new Set(P.flatMap(p => Object.keys(p.prices).map(k => k.split(" · ")[0]))))
+          .sort((a,b) => parseFloat(a)-parseFloat(b)),
       ]) +
       select("sort", "", [
         "Sort",
@@ -574,7 +573,7 @@ function catalog() {
 }
 function detail() {
   const p = (current = P.find(
-    (p) => p.id === path.split("/")[2].split("-")[0],
+    (p) => p.id === (params.get("cake") || path.split("/")[2]?.split("-")[0]),
   ));
   if (!p) return catalog();
   main.innerHTML = wrap(
@@ -884,6 +883,128 @@ async function payment() {
     },
   }).open();
 }
+function cakeManager(work, searchBox) {
+  const add = document.createElement("button");
+  add.className="btn cakeAdd";
+  add.textContent="+ Add cake";
+  $(".adminHeading .row").replaceWith(add);
+  add.onclick=()=>edit();
+  searchBox.placeholder="Search by cake name, category or code";
+  searchBox.setAttribute("aria-label",searchBox.placeholder);
+  function listCakes(){
+    const term=searchBox.value.trim().toLowerCase();
+    const cakes=admin.products.filter(p=>[p.name,p.tamilName,p.category,p.id].join(" ").toLowerCase().includes(term));
+    work.innerHTML='<div class="cakeCount">'+cakes.length+' cakes · Changes are saved in this browser</div>'+
+      cakes.map(p=>'<article class="cakeRow">'+img(p.images[0],p.name)+
+      '<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.category)+' · '+esc(p.id)+'</small></div>'+
+      '<div><small>From</small><b>'+price(start(p))+'</b></div><span class="stock '+
+      (p.available&&!p.archived?'inStock':'')+'">'+(p.archived?'Hidden':p.available?'Available':'Sold out')+
+      '</span><button type="button" aria-label="Edit '+esc(p.name)+'">Edit</button></article>').join("")+
+      (cakes.length?'':'<p>No matching cakes. Try a different name or add a cake.</p>');
+    work.querySelectorAll(".cakeRow button").forEach((b,i)=>b.onclick=()=>edit(cakes[i]));
+  }
+  searchBox.oninput=listCakes;
+  listCakes();
+  function edit(original){
+    const p=original || {id:"CK"+Date.now(),images:[],available:true,lead:6,shapes:["Round"],occasions:[],prices:{"0.5 kg · Egg":""}};
+    const images=[...p.images];
+    const dialog=document.createElement("dialog");
+    dialog.className="cakeDialog";
+    dialog.setAttribute("aria-labelledby","cakeTitle");
+    const input=(key,label,value=p[key],attrs="required")=>`<label>${label}<input name="${key}" value="${esc(value)}" ${attrs}></label>`;
+    const area=(key,label)=>`<label>${label}<textarea name="${key}" rows="2">${esc(p[key])}</textarea></label>`;
+    const check=(key,label,on)=>`<label><input type="checkbox" name="${key}" ${on?'checked':''}>${esc(label)}</label>`;
+    dialog.innerHTML=`<form>
+      <div class="cakeHead"><h2 id="cakeTitle">${original?'Edit cake':'Add cake'}</h2><button type="button" aria-label="Close editor" class="cancelCake">×</button></div>
+      <div class="cakeFields">
+      <h3>Cake photos</h3><div class="cakePhotos"></div>
+      <label class="pickPhoto">＋ Upload photos<input type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="Upload cake photos"></label>
+      <small>JPG, PNG or WebP under 4 MB each. The first photo is the cover.</small>
+      <h3>Details</h3>
+      <div class="cakePair">${input("name","Cake name",p.name,'required placeholder="e.g. Mango cream cake"')}
+      ${input("category","Category",p.category,'required list="cakeCategories" placeholder="Choose or type"')}</div>
+      <datalist id="cakeCategories">${[...new Set(admin.products.map(x=>x.category))].map(x=>'<option value="'+esc(x)+'"></option>').join("")}</datalist>
+      ${area("description","Description")}
+      <div class="cakePair">${input("shapes","Shapes (comma-separated)",p.shapes.join(", "))}${input("lead","Preparation time (hours)",p.lead,'type="number" required min="0"')}</div>
+      ${area("allergens","Allergen information")}
+      <details><summary>Tamil name and description</summary>${input("tamilName","Tamil name",p.tamilName,"")}${area("tamilDescription","Tamil description")}</details>
+      <h3>Sizes and prices</h3><div class="cakePrices"></div>
+      <button type="button" class="addSize">＋ Add size or egg option</button>
+      <h3>Occasions</h3><div class="cakeChecks">${occ.map((x,i)=>i===5?'':check('occ'+i,x,p.occasions.includes(i))).join('')}</div>
+      <h3>Storefront</h3><div class="cakeChecks">${check('available','Available to order',p.available)}${check('featured','Featured',p.featured)}${check('archived','Hide from store',p.archived)}</div>
+      </div><div class="cakeFoot"><span role="status"></span><button type="button" class="cancelCake">Cancel</button><button class="btn" type="submit">Save cake</button></div></form>`;
+    document.body.append(dialog);
+    const form=dialog.querySelector("form"), find=s=>form.querySelector(s);
+    const message=find('[role=status]'), save=find('[type=submit]'), upload=find('[type=file]');
+    dialog.onclose=()=>dialog.remove();
+    form.querySelectorAll(".cancelCake").forEach(b=>b.onclick=()=>dialog.close());
+    function photos(){
+      const box=find(".cakePhotos");
+      box.innerHTML=images.map((u,i)=>`<div>${img(u,"Cake photo "+(i+1))}
+        <button type="button" class="removePhoto" aria-label="Remove photo ${i+1}">×</button>
+        ${i?'<button type="button" class="coverPhoto">Set cover</button>':'<small>Cover</small>'}</div>`).join('');
+      box.querySelectorAll(".removePhoto").forEach((b,i)=>b.onclick=()=>{images.splice(i,1);photos()});
+      box.querySelectorAll(".coverPhoto").forEach((b,i)=>b.onclick=()=>{images.unshift(...images.splice(i+1,1));photos()});
+    }
+    photos();
+    upload.onchange=async()=>{
+      upload.disabled=save.disabled=true;
+      message.textContent="Preparing photos…";
+      try{
+        for(const file of Array.from(upload.files)){
+          if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Choose JPG, PNG or WebP.");
+          images.push(await photo(file));
+          photos();
+        }
+        message.textContent="";
+      }catch(e){message.textContent=e.name==="EncodingError"?"Could not read that image. Try another photo.":e.message}
+      finally{upload.value="";upload.disabled=save.disabled=false}
+    };
+    function size(key="",amount=""){
+      const [weight,type]=key.split(" · ");
+      const row=document.createElement("div");
+      row.className="cakeSize";
+      row.innerHTML=input("weight","Weight (kg)",weight.replace(/ kg$/,''),'type="number" min="0.01" step="0.01" required')+
+        '<label>Type<select><option>Egg</option><option>Eggless</option></select></label>'+
+        input("amount","Price (₹)",amount,'type="number" required min="1"')+
+        '<button type="button" aria-label="Remove size">×</button>';
+      row.querySelector("select").value=type||"Egg";
+      row.querySelector("button").onclick=()=>row.remove();
+      find(".cakePrices").append(row);
+    }
+    Object.entries(p.prices).forEach(([k,v])=>size(k,v));
+    find(".addSize").onclick=()=>{size();find(".cakeSize:last-child input").focus()};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(save.disabled)return;
+      const data=new FormData(form), read=k=>data.get(k).trim();
+      const prices={}, shapes=read("shapes").split(",").map(x=>x.trim()).filter(Boolean);
+      if(!images.length){message.textContent="Upload a cake photo.";upload.focus();return}
+      if(!read("name")||!read("category")||!shapes.length){message.textContent="Enter a name, category and shape.";return}
+      for(const row of form.querySelectorAll(".cakeSize")){
+        const key=Number(row.querySelector("input").value)+" kg · "+row.querySelector("select").value;
+        if(key in prices){message.textContent="Duplicate size: "+key;row.querySelector("input").focus();return}
+        prices[key]=Number(row.querySelector('[name=amount]').value);
+      }
+      if(!Object.keys(prices).length){message.textContent="Add at least one size and price.";return}
+      const value={...p,images,prices,shapes,lead:Number(read("lead")),occasions:occ.flatMap((_,i)=>data.has("occ"+i)?[i]:[])};
+      for(const k of ["name","category","description","allergens","tamilName","tamilDescription"])value[k]=read(k);
+      for(const k of ["available","featured","archived"])value[k]=data.has(k);
+      save.disabled=true;
+      try{
+        await api("save",{kind:"product",id:p.id,value});
+        admin=await api("dashboard");
+        searchBox.value="";
+        listCakes();
+        dialog.close();
+        notice(value.name+" saved");
+      }catch(err){message.textContent=err.name==="QuotaExceededError"?"Browser storage full. Remove a photo and retry.":err.message}
+      finally{save.disabled=false}
+    };
+    dialog.showModal();
+  }
+}
+
 async function dashboard() {
   if (!D.admin) {
     main.innerHTML = wrap(
@@ -926,7 +1047,7 @@ async function dashboard() {
   if(section==="Orders") searchBox.value=params.get("q")||"";
   searchBox.hidden=section==="Settings";
   if(section==="Custom Cake Requests") searchBox.placeholder="Search requests by name, phone, theme or reference";
-  if(section==="Products") searchBox.placeholder="Search cakes";
+  if(section==="Products") return cakeManager(work,searchBox);
   searchBox.setAttribute("aria-label",searchBox.placeholder);
   if(section==="Orders"){
     const choices=values=>values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
@@ -982,26 +1103,19 @@ async function dashboard() {
       a = orders.filter(matches);
     if(section==="Orders") a=admin.visibleOrders=admin.filterOrders(a);
     let kind =
-        { Products: "product", Settings: "config", "Custom Cake Requests": "quote" }[section] ||
+        { Settings: "config", "Custom Cake Requests": "quote" }[section] ||
         "order",
       items =
         kind === "config"
           ? [admin.config]
-          : kind === "product"
-            ? admin.products.filter(matches)
             : kind === "quote"
               ? admin.quotes.filter(matches)
               : a.sort((x, y) =>
                   Number(D.states.slice(-2).includes(x.status)) - Number(D.states.slice(-2).includes(y.status)) ||
                   x.date.localeCompare(y.date),
                 );
-    if (kind === "product")
-      items = [
-        ...items,
-        { ...admin.products[0], id: "CK" + Date.now(), name: "New cake" },
-      ];
     work.innerHTML =
-      (["config", "product"].includes(kind)
+      (kind === "config"
         ? '<p>Upload an image and paste the returned path into the appropriate image field.</p><input id="upload" type="file"><output></output>'
         : "") +
       renderEditors(kind, items);
@@ -1022,14 +1136,7 @@ async function dashboard() {
                     proposal: o.proposal || "",
                     date: o.details.needed.slice(0, 10),
                   }
-                : kind === "product"
-                  ? {
-                      archived: false,
-                      tamilName: "",
-                      tamilDescription: "",
-                      ...o,
-                    }
-                  : o;
+                : o;
           return (
             "<details><summary>" +
             esc(
@@ -1316,7 +1423,7 @@ api().then((data) => {
   (
     ({
       "/": landing,
-      "/cakes": catalog,
+      "/cakes": params.has("cake") ? detail : catalog,
       "/custom": dream,
       "/cart": shopping,
       "/checkout": shopping,
